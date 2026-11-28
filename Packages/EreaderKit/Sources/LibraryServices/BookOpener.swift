@@ -103,7 +103,8 @@ public struct BookOpener: Sendable {
     public func download(_ bookId: Book.ID) async -> BookOpenError? {
         do {
             guard let book = try await books.book(id: bookId) else { return .notDownloadable }
-            _ = try await fetch(book)
+            let current = book.downloadState == .downloaded && hasReadableFile(book) && !book.isDownloadStale
+            if !current { _ = try await fetch(book) }
             return nil
         } catch is CancellationError {
             return nil
