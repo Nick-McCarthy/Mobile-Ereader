@@ -110,7 +110,7 @@ struct BookDetailsSheet: View {
             LabeledField("Publication Date") {
                 // One line: it's short, and a wrapping field this narrow is reported as clipped.
                 TextField("Publication Date", text: $details.publicationDate, prompt: Text("YYYY-MM-DD"))
-                .keyboardType(.numbersAndPunctuation)
+                    .keyboardType(.numbersAndPunctuation)
             }
         }
         .autocorrectionDisabled()
