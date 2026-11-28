@@ -17,7 +17,8 @@ extension BookFileStatus {
     }
 }
 
-/// VoiceOver's label and value for a book: "Title, Author" and "Not downloaded, 42% read".
+/// VoiceOver's label and value for a book: "Title, Author" and "Not downloaded, 42% read" (with "Not linked" for a
+/// detached book).
 struct BookAccessibility {
     let book: Book
     let status: BookFileStatus
@@ -34,6 +35,10 @@ struct BookAccessibility {
         }
         if let year = book.publicationYear {
             parts.append(String(localized: "Published \(String(year))"))
+        }
+        // Says what the crossed-out source glyph shows.
+        if book.isDetached {
+            parts.append(String(localized: "Not linked"))
         }
         return parts.joined(separator: ", ")
     }
@@ -104,5 +109,23 @@ struct BookFileStatusBadge: View {
                 .background(.regularMaterial, in: Circle())
                 .padding(4)
         }
+    }
+}
+
+/// Where a book comes from: iCloud Drive / Files, Dropbox, OneDrive, or this iPhone. Crossed out for a detached book
+/// (its source was unlinked). Decorative: the row's accessibility value says "Not linked".
+struct BookSourceGlyph: View {
+    let book: Book
+
+    var body: some View {
+        Image(systemName: book.sourceKind.systemImage)
+            .overlay {
+                if book.isDetached {
+                    Image(systemName: "line.diagonal")
+                        .fontWeight(.bold)
+                        .scaleEffect(x: -1)
+                }
+            }
+            .accessibilityHidden(true)
     }
 }

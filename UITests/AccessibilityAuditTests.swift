@@ -1,8 +1,8 @@
 import XCTest
 
 /// Runs Xcode's accessibility audit (labels, contrast, hit areas, Dynamic Type, …) on the Library: empty, and
-/// with books in each download state in the grid and the list (findings F-F1, P3.1). A failure names the
-/// element and the issue.
+/// with books in each download state in the grid and the list (findings F-F1, P3.1), plus the empty Collections
+/// and Settings tabs, in light and Dark Mode (P3.7). A failure names the element and the issue.
 final class AccessibilityAuditTests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -11,7 +11,31 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     func testEmptyLibraryPassesAudit() throws {
         let app = launch(arguments: ["-UITestMode"])
-        XCTAssertTrue(app.staticTexts["No Books Yet"].waitForExistence(timeout: 15))
+        try auditEmptyApp(app)
+    }
+
+    /// The same screens in Dark Mode, where contrast is checked against the dark backgrounds.
+    @MainActor
+    func testDarkModeEmptyLibraryPassesAudit() throws {
+        useDarkMode()
+        let app = launch(arguments: ["-UITestMode"])
+        try auditEmptyApp(app)
+    }
+
+    @MainActor
+    func testDarkModeLibraryPassesAudit() throws {
+        useDarkMode()
+        let app = launch(arguments: ["-UITestMode", "-UITestSeedBooks"])
+        XCTAssertTrue(book(app, "The Tombs of Atuan").waitForExistence(timeout: 15))
+        attachScreenshot(app, named: "Library grid, dark")
+        try auditAccessibility(app)
+
+        app.navigationBars["Library"].buttons["View"].tap()
+        let list = app.buttons["List"]
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        list.tap()
+        XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 10), "The list didn't appear")
+        attachScreenshot(app, named: "Library list, dark")
         try auditAccessibility(app)
     }
 
@@ -22,9 +46,9 @@ final class AccessibilityAuditTests: XCTestCase {
         let tombs = book(app, "The Tombs of Atuan")
         XCTAssertTrue(tombs.waitForExistence(timeout: 15))
         XCTAssertEqual(tombs.value as? String, "Downloaded, 42% read, Published 1971")
-        XCTAssertEqual(book(app, "Unknown Title").value as? String, "Not downloaded")
-        XCTAssertEqual(book(app, "The Left Hand of Darkness").value as? String, "Download failed")
-        XCTAssertEqual(book(app, "Anathem").value as? String, "Missing from source")
+        XCTAssertEqual(book(app, "Unknown Title").value as? String, "Not downloaded, Not linked")
+        XCTAssertEqual(book(app, "The Left Hand of Darkness").value as? String, "Download failed, Not linked")
+        XCTAssertEqual(book(app, "Anathem").value as? String, "Missing from source, Not linked")
         attachScreenshot(app, named: "Library grid")
         try auditAccessibility(app)
     }
@@ -44,6 +68,30 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertEqual(tombs.value as? String, "Downloaded, 42% read, Published 1971")
         attachScreenshot(app, named: "Library list")
         try auditAccessibility(app)
+    }
+
+    /// The empty library with its buttons, then the Collections and Settings tabs.
+    @MainActor
+    private func auditEmptyApp(_ app: XCUIApplication) throws {
+        XCTAssertTrue(app.staticTexts["No Books Yet"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Connect iCloud Drive"].exists)
+        XCTAssertTrue(app.buttons["Import a File"].exists)
+        try auditAccessibility(app)
+
+        app.tabBars.buttons["Collections"].tap()
+        XCTAssertTrue(app.staticTexts["No Collections"].waitForExistence(timeout: 10))
+        try auditAccessibility(app)
+
+        app.tabBars.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+        try auditAccessibility(app)
+    }
+
+    /// Switches the simulator to Dark Mode for this test, and back to light afterwards.
+    @MainActor
+    private func useDarkMode() {
+        XCUIDevice.shared.appearance = .dark
+        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = .light }
     }
 
     /// The cell or row of the book with this title.

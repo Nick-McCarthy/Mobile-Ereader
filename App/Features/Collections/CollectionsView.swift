@@ -7,7 +7,7 @@ struct CollectionsView: View {
             ContentUnavailableView(
                 "No Collections",
                 systemImage: "rectangle.stack",
-                description: Text("Collections you create will appear here.")
+                description: Text("Collections you create will appear here.").foregroundStyle(.secondaryText)
             )
             .navigationTitle("Collections")
         }

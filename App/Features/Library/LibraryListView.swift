@@ -3,7 +3,8 @@ import Core
 import Persistence
 import SwiftUI
 
-/// The library's list: small cover, title, author, publication year, reading progress, and download state.
+/// The library's list: small cover, title, author, where it comes from, publication year, reading progress, and
+/// download state.
 /// See docs/UI_SPEC.md#library.
 struct LibraryListView: View {
     let books: [Book]
@@ -64,12 +65,14 @@ private struct LibraryListRow: View {
                 Text(AuthorNameFormatter.string(for: book.authorName, in: authorFormat))
                     .font(.subheadline)
                     .foregroundStyle(.secondaryText)
-                if let details {
-                    Text(details)
-                        .font(.footnote)
-                        .foregroundStyle(.secondaryText)
-                        .monospacedDigit()
+                HStack(spacing: 4) {
+                    BookSourceGlyph(book: book)
+                    if let details {
+                        Text(details).monospacedDigit()
+                    }
                 }
+                .font(.footnote)
+                .foregroundStyle(.secondaryText)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             BookFileStatusGlyph(status: status)

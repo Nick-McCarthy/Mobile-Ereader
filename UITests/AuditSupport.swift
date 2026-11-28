@@ -7,8 +7,9 @@ extension XCTestCase {
     @MainActor
     func auditAccessibility(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) throws {
         var issues: [String] = []
+        let firstRow = Self.firstRowY(app)
         try app.performAccessibilityAudit { issue in
-            if Self.isKnownSystemIssue(issue) { return true }
+            if Self.isKnownSystemIssue(issue) || Self.isOffScreenLazyCell(issue, firstRow: firstRow) { return true }
             let element = issue.element.map { "\($0.elementType.rawValue) \"\($0.label)\" \($0.frame)" } ?? "no element"
             issues.append("\(issue.compactDescription) on \(element): \(issue.detailedDescription)")
             return true
@@ -18,6 +19,26 @@ extension XCTestCase {
             let report = "\(issues.count) accessibility issue(s): " + issues.joined(separator: " | ")
             XCTFail(report, file: file, line: line)
         }
+    }
+
+    /// The top of the first book cell or collection header on screen, if any.
+    @MainActor
+    private static func firstRowY(_ app: XCUIApplication) -> CGFloat? {
+        let ids = ["library-book", "collection-header"]
+        let first = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ids)).firstMatch
+        return first.exists ? first.frame.minY : nil
+    }
+
+    /// The Dynamic Type check grows the text, which pushes lower book cells and collection headers off screen, and
+    /// the lazy grid or list then unloads them, so the audit can't measure them and reports "Dynamic Type font sizes
+    /// are partially unsupported". The first row is the same view and is still checked, so only lower rows are
+    /// skipped. See docs/UI_SPEC.md#all-screens.
+    @MainActor
+    private static func isOffScreenLazyCell(_ issue: XCUIAccessibilityAuditIssue, firstRow: CGFloat?) -> Bool {
+        guard issue.auditType == .dynamicType, let firstRow, let element = issue.element,
+            ["library-book", "collection-header"].contains(element.identifier)
+        else { return false }
+        return element.frame.minY > firstRow + 1
     }
 
     /// Issues in UIKit's own search field that the app can't change: its clear button (×) is 20 pt, under the

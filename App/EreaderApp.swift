@@ -36,6 +36,7 @@ struct EreaderApp: App {
                     "Can't Open Library",
                     systemImage: "exclamationmark.triangle",
                     description: Text("The library database couldn't be opened. Restart the app to try again.")
+                        .foregroundStyle(.secondaryText)
                 )
             }
         }
