@@ -115,10 +115,11 @@ public struct BookEditor: Sendable {
     @discardableResult
     public func resetCover(for bookId: Book.ID) async throws -> Book {
         guard let book = try await books.book(id: bookId) else { throw BookEditError.bookNotFound }
-        var original = existingOriginalCover(of: book)
-        if original == nil, let metadata = await fileMetadata(of: book), let thumbnail = metadata.coverThumbnail {
-            original = try? files.saveCover(thumbnail, bookId: book.id)
+        var found = existingOriginalCover(of: book)
+        if found == nil, let metadata = await fileMetadata(of: book), let thumbnail = metadata.coverThumbnail {
+            found = try? files.saveCover(thumbnail, bookId: book.id)
         }
+        let original = found
         let saved = try await update(bookId) { book in
             book.coverPath = original
             var edited = Set(book.userEditedFields)
@@ -135,10 +136,11 @@ public struct BookEditor: Sendable {
     public func revertToFileMetadata(for bookId: Book.ID) async throws -> Book {
         guard let book = try await books.book(id: bookId) else { throw BookEditError.bookNotFound }
         let metadata = await fileMetadata(of: book)
-        var cover = existingOriginalCover(of: book)
+        var found = existingOriginalCover(of: book)
         if let thumbnail = metadata?.coverThumbnail, let saved = try? files.saveCover(thumbnail, bookId: book.id) {
-            cover = saved
+            found = saved
         }
+        let cover = found
         let saved = try await update(bookId) { book in
             if let metadata {
                 let fresh = LocalBookImporter.makeBook(id: book.id, metadata: metadata)

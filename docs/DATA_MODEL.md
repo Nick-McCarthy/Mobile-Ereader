@@ -27,7 +27,7 @@ Implemented in `Packages/EreaderKit/Sources/Persistence`: `AppDatabase` (opening
 | `publicationDate` | TEXT NULL | ISO-8601 (may be year-only, e.g. `"1998"`); null renders as "Unknown" |
 | `publicationDateSort` | INTEGER NULL | `yyyymmdd`, nulls sort last |
 | `language`, `publisher`, `description`, `identifier` | TEXT NULL | Nice-to-have, cheap to capture |
-| `coverPath` | TEXT NULL | Relative path in `Caches/Covers`; null → placeholder cover. Covers read from the EPUB are `<bookId>.jpg` and are rewritten when the file changes, so a cover the user picks (P3.6) must use another file name |
+| `coverPath` | TEXT NULL | Relative path in `Caches/Covers`; null → placeholder cover. Covers read from the EPUB are `<bookId>.jpg` and are rewritten when the file changes, so a cover the user picks (P3.6) is `<bookId>-custom-<uuid>.jpg`, a new name each time; the EPUB's cover is kept for *Reset to Original* |
 | `localFilePath` | TEXT NULL | Relative path under `Application Support/Books` (`remote/` or `local/`); null → not downloaded |
 | `localFileVersion` | TEXT NULL | The `remoteVersion` the downloaded file was fetched at (set by the download manager, P2.9). A downloaded book whose `remoteVersion` has moved on is stale (`Book.isDownloadStale`) and is re-downloaded on the next open. Null for local imports |
 | `downloadState` | TEXT NOT NULL | `notDownloaded` \| `downloading` \| `downloaded` \| `failed` |
