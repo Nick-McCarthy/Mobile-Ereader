@@ -3,7 +3,13 @@ import Foundation
 import ImageIO
 
 /// Downscales cover images with ImageIO, which decodes at the reduced size rather than at full resolution.
-enum CoverThumbnail {
+public enum CoverThumbnail {
+    /// A cover the user picked (Photos or Files), downscaled like an EPUB's cover. The image is untrusted, so the
+    /// same pixel limit applies. Nil if it isn't a usable image.
+    public static func make(fromUserImage data: Data, limits: EPUBLimits = .standard) -> Data? {
+        make(from: data, maxPixelSize: limits.thumbnailMaxPixelSize, maxSourcePixels: limits.maxImagePixels)
+    }
+
     /// A JPEG no larger than `maxPixelSize` on its long edge, or nil if `data` isn't a usable image.
     static func make(from data: Data, maxPixelSize: Int, maxSourcePixels: Int, quality: Double = 0.8) -> Data? {
         let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary

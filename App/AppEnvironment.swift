@@ -22,6 +22,8 @@ struct AppEnvironment: Sendable {
     let unlinker: SourceUnlinker
     /// Tapping a book: open it, or download it first (P3.5).
     let opener: BookOpener
+    /// The long-press menu's edits and removal (P3.6).
+    let editor: BookEditor
     /// UI tests only (`-UITestLinkedFolder`): an empty folder to link as the iCloud source at launch.
     let uiTestLinkedFolder: URL?
 
@@ -58,6 +60,7 @@ struct AppEnvironment: Sendable {
             downloads: downloads,
             remote: { bookSources.remote(for: $0) }
         )
+        self.editor = BookEditor(books: repositories.books, files: files)
         self.uiTestLinkedFolder = uiTestLinkedFolder
     }
 

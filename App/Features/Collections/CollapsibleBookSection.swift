@@ -65,8 +65,8 @@ private struct SectionHeaderButton: View {
     }
 }
 
-/// Covers in a horizontal row, each with its download badge; tapping one opens or downloads it. VoiceOver reads
-/// each cover as its book.
+/// Covers in a horizontal row, each with its download badge; tapping one opens or downloads it, and a long press
+/// shows the book's menu. VoiceOver reads each cover as its book.
 private struct CoverRow: View {
     let books: [Book]
     let downloadProgress: [Book.ID: Double]
@@ -95,6 +95,7 @@ private struct CoverRow: View {
                     .accessibilityHint(accessibility.hint)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityIdentifier("library-book")
+                    .bookContextMenu(book: book, status: status, authorFormat: authorFormat, files: files)
                 }
             }
             .padding(.horizontal)

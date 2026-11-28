@@ -54,6 +54,7 @@ private struct LibraryGridCell: View {
         .accessibilityHint(accessibility.hint)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("library-book")
+        .bookContextMenu(book: book, status: status, authorFormat: authorFormat, files: files)
     }
 
     private var content: some View {

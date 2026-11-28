@@ -6,8 +6,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Library tab: the grid or list of books (P3.1), sorted (P3.2) and searched (P3.3), Files import (P1.5), and
-/// pull to refresh (P2.8), with a collections view (P3.4). Tapping a book opens it, downloading it first (P3.5).
-/// See docs/UI_SPEC.md#library.
+/// pull to refresh (P2.8), with a collections view (P3.4). Tapping a book opens it, downloading it first (P3.5);
+/// long-pressing one shows its menu (P3.6). See docs/UI_SPEC.md#library.
 struct LibraryView: View {
     @Environment(\.appEnvironment) private var environment
     @Environment(BookImportController.self) private var importController
@@ -100,6 +100,7 @@ struct LibraryView: View {
             .navigationTitle("Library")
             .environment(\.openBook, OpenBookAction { book in Task { await open(book) } })
             .fullScreenCover(item: $reading) { book in ReaderPlaceholderView(book: book) }
+            .modifier(BookMenuHost(openFailure: $openFailure))
             .alert(
                 openFailure?.alertTitle ?? "",
                 isPresented: Binding(get: { openFailure != nil }, set: { if !$0 { openFailure = nil } }),
