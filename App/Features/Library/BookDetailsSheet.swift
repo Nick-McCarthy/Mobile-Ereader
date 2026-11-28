@@ -13,6 +13,7 @@ struct BookDetailsSheet: View {
     @State private var book: Book
     @State private var details: BookDetails
     @State private var photo: PhotosPickerItem?
+    @State private var showingPhotoPicker = false
     @State private var showingFileImporter = false
     @State private var confirmingRevert = false
     @State private var errorMessage: String?
@@ -46,6 +47,7 @@ struct BookDetailsSheet: View {
                             .disabled(isWorking)
                     }
                 }
+                .photosPicker(isPresented: $showingPhotoPicker, selection: $photo, matching: .images)
                 .onChange(of: photo) { _, item in
                     guard let item else { return }
                     photo = nil
@@ -106,12 +108,8 @@ struct BookDetailsSheet: View {
                 Text("As Written").tag(AuthorStoredFormat.unknown)
             }
             LabeledField("Publication Date") {
-                TextField(
-                    "Publication Date",
-                    text: $details.publicationDate,
-                    prompt: Text("YYYY-MM-DD"),
-                    axis: .vertical
-                )
+                // One line: it's short, and a wrapping field this narrow is reported as clipped.
+                TextField("Publication Date", text: $details.publicationDate, prompt: Text("YYYY-MM-DD"))
                 .keyboardType(.numbersAndPunctuation)
             }
         }
@@ -122,8 +120,8 @@ struct BookDetailsSheet: View {
         Section {
             BookCover(book: book, authorFormat: authorFormat, files: environment?.files)
                 .frame(width: coverWidth)
-            // A label of its own: the picker's built-in one doesn't grow with Dynamic Type.
-            PhotosPicker(selection: $photo, matching: .images) { Text("Choose from Photos") }
+            // A plain button and `.photosPicker`: a `PhotosPicker` row doesn't grow with Dynamic Type.
+            Button("Choose from Photos") { showingPhotoPicker = true }
             Button("Choose from Files") { showingFileImporter = true }
             if book.userEditedFields.contains(.cover) {
                 Button("Reset to Original") { run { try await $0.resetCover(for: book.id) } }
@@ -204,7 +202,7 @@ struct BookDetailsSheet: View {
 }
 
 /// A caption above a text field, rather than beside it, so neither is squeezed at large Dynamic Type sizes. The
-/// fields wrap (`axis: .vertical`), because a single-line field clips its text at large sizes.
+/// title and author wrap (`axis: .vertical`), because a single-line field clips a long value at large sizes.
 private struct LabeledField<Field: View>: View {
     let title: LocalizedStringKey
     @ViewBuilder let field: Field
