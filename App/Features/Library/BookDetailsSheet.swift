@@ -112,7 +112,7 @@ struct BookDetailsSheet: View {
                     prompt: Text("YYYY-MM-DD"),
                     axis: .vertical
                 )
-                    .keyboardType(.numbersAndPunctuation)
+                .keyboardType(.numbersAndPunctuation)
             }
         }
         .autocorrectionDisabled()
