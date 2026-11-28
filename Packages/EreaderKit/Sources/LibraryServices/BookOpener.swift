@@ -98,6 +98,20 @@ public struct BookOpener: Sendable {
         }
     }
 
+    /// The long-press menu's *Download*: downloads the book without opening it. Nil when it's done (or was
+    /// cancelled), otherwise why it failed.
+    public func download(_ bookId: Book.ID) async -> BookOpenError? {
+        do {
+            guard let book = try await books.book(id: bookId) else { return .notDownloadable }
+            _ = try await fetch(book)
+            return nil
+        } catch is CancellationError {
+            return nil
+        } catch {
+            return Task.isCancelled ? nil : .from(error)
+        }
+    }
+
     /// The book with a readable file, downloading it if it has none or (if possible) if it's out of date.
     private func readyToRead(_ book: Book) async throws -> Book {
         let hasFile = book.downloadState == .downloaded && hasReadableFile(book)
@@ -107,15 +121,20 @@ public struct BookOpener: Sendable {
             throw BookOpenError.fileMissing
         }
         do {
-            guard let sourceId = book.sourceId, let source = try await sources.source(id: sourceId),
-                let remote = remote(source)
-            else { throw BookOpenError.notDownloadable }
-            return try await downloads.download(book.id, from: remote)
+            return try await fetch(book)
         } catch {
             // Read the out-of-date copy rather than nothing, unless the user cancelled.
             if hasFile, !(error is CancellationError), !Task.isCancelled { return book }
             throw error
         }
+    }
+
+    /// Downloads the book from its source's adapter.
+    private func fetch(_ book: Book) async throws -> Book {
+        guard let sourceId = book.sourceId, let source = try await sources.source(id: sourceId),
+            let remote = remote(source)
+        else { throw BookOpenError.notDownloadable }
+        return try await downloads.download(book.id, from: remote)
     }
 
     private func hasReadableFile(_ book: Book) -> Bool {

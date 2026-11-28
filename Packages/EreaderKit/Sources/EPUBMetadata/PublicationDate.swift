@@ -1,11 +1,12 @@
 /// A `dc:date` value reduced to what the library shows and sorts by.
 /// Accepts "YYYY", "YYYY-MM", "YYYY-MM-DD", and full ISO timestamps (the time is ignored).
-struct PublicationDate: Equatable, Sendable {
-    var year: Int
-    var month: Int?
-    var day: Int?
+/// Public so the Edit Details sheet validates a typed date the same way.
+public struct PublicationDate: Equatable, Sendable {
+    public var year: Int
+    public var month: Int?
+    public var day: Int?
 
-    init?(parsing raw: String) {
+    public init?(parsing raw: String) {
         let datePart = raw.split(whereSeparator: { $0 == "T" || $0 == " " }).first.map(String.init) ?? ""
         let parts = datePart.split(separator: "-", omittingEmptySubsequences: false)
         let expectedLengths = [4, 2, 2]
@@ -30,7 +31,7 @@ struct PublicationDate: Equatable, Sendable {
     }
 
     /// "1998", "1998-07", or "1998-07-14".
-    var isoString: String {
+    public var isoString: String {
         var text = String(year)
         if let month { text += "-" + Self.twoDigits(month) }
         if let day { text += "-" + Self.twoDigits(day) }
@@ -38,7 +39,7 @@ struct PublicationDate: Equatable, Sendable {
     }
 
     /// `yyyymmdd` with missing parts as 00, so a bare year sorts before dates within it.
-    var sortKey: Int {
+    public var sortKey: Int {
         year * 10_000 + (month ?? 0) * 100 + (day ?? 0)
     }
 

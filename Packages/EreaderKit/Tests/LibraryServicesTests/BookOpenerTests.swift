@@ -125,6 +125,20 @@ struct BookOpenerTests {
         #expect(stored.lastOpenedAt == nil)
     }
 
+    @Test("Download (from the long-press menu) downloads without opening")
+    func downloadOnly() async throws {
+        defer { cleanUp() }
+        let book = try await syncedBook()
+        #expect(await opener().download(book.id) == nil)
+        let stored = try #require(try await repositories.books.book(id: book.id))
+        #expect(stored.downloadState == .downloaded)
+        #expect(stored.lastOpenedAt == nil)
+        #expect(await opener(readable: false).download(book.id) == nil)
+        await remote.expireAuth()
+        try await downloads.removeDownload(book.id)
+        #expect(await opener().download(book.id) == .needsRelink)
+    }
+
     @Test("Download failures become reasons the library can show")
     func failures() async throws {
         defer { cleanUp() }
