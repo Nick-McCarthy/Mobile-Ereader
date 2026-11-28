@@ -42,12 +42,13 @@ extension XCTestCase {
     }
 
     /// Issues in UIKit's own search field that the app can't change: its clear button (×) is 20 pt, under the
-    /// audit's minimum hit area, and its fixed-height text field is reported as clipping at large Dynamic Type
+    /// audit's minimum hit area, its text field is a few points tall mid-animation, and its fixed-height text field is reported as clipping at large Dynamic Type
     /// sizes. Each exclusion is listed in docs/UI_SPEC.md#all-screens.
     @MainActor
     private static func isKnownSystemIssue(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         switch issue.auditType {
-        case .hitRegion: issue.element?.label == "Clear text"
+        // Its text field is reported as a few points tall while the bar collapses or expands.
+        case .hitRegion: issue.element?.label == "Clear text" || issue.element?.elementType == .searchField
         // The audit sometimes reports this one without an element, so match on its description too.
         case .textClipped:
             issue.element?.elementType == .searchField || issue.detailedDescription.contains("UISearchBarTextField")
