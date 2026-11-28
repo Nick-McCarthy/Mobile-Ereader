@@ -15,24 +15,40 @@ struct LibraryEmptyView: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        // Not in `ScrollableUnavailableView`: when its `ViewThatFits` swaps views at larger sizes, the audit reports
-        // every element as not supporting Dynamic Type. With no search bar above it, it has the room it needs.
-        ContentUnavailableView {
-            Label("No Books Yet", systemImage: "books.vertical")
-        } description: {
-            Text("Import EPUB files, or connect a folder of books so they stay in sync.")
-                .foregroundStyle(.secondaryText)
-        } actions: {
-            if BookSources.isAvailable(.iCloud) {
-                Button("Connect iCloud Drive") { pickingFolder = true }
-                    .accessibilityHint("Choose a folder of books to link")
+        // A scroll view of its own rather than `ContentUnavailableView`, which can't scroll: with the buttons it
+        // grows taller than the screen at large Dynamic Type sizes, and the audit reports all of it.
+        ScrollView {
+            VStack(spacing: 16) {
+                Image(systemName: "books.vertical")
+                    .font(.largeTitle)
+                    .imageScale(.large)
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityHidden(true)
+                Text("No Books Yet")
+                    .font(.title2.bold())
+                    .accessibilityAddTraits(.isHeader)
+                Text("Import EPUB files, or connect a folder of books so they stay in sync.")
+                    .foregroundStyle(.secondaryText)
+                VStack(spacing: 12) {
+                    if BookSources.isAvailable(.iCloud) {
+                        Button("Connect iCloud Drive") { pickingFolder = true }
+                            .accessibilityHint("Choose a folder of books to link")
+                    }
+                    Button("Import a File") { importBooks() }
+                        .accessibilityHint("Choose EPUB files to add")
+                }
+                .padding(.top, 8)
+                // Large bordered buttons: plain text buttons are under the audit's minimum hit area.
+                .buttonStyle(.bordered)
+                .controlSize(.large)
             }
-            Button("Import a File") { importBooks() }
-                .accessibilityHint("Choose EPUB files to add")
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 32)
+            .padding(.vertical, 48)
+            .frame(maxWidth: .infinity)
         }
-        // Large bordered buttons: plain text buttons are under the audit's minimum hit area.
-        .buttonStyle(.bordered)
-        .controlSize(.large)
+        .defaultScrollAnchor(.center)
         .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
             guard case .success(let url) = result else { return }
             Task { errorMessage = await FolderLinking.link(url, environment: environment, sync: sync) }
