@@ -233,7 +233,11 @@ private struct BookSourceRow: View {
             Text("Source")
                 .font(.subheadline)
                 .foregroundStyle(.secondaryText)
-            Label(book.sourceKind.displayName, systemImage: book.sourceKind.systemImage)
+            Label {
+                Text(book.sourceKind.displayName)
+            } icon: {
+                BookSourceGlyph(book: book)
+            }
             if book.isDetached {
                 Text("Not linked")
                     .font(.subheadline)

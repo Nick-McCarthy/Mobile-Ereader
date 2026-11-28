@@ -110,13 +110,7 @@ struct BookSourcesSection: View {
     }
 
     private func link(_ url: URL) async {
-        guard let environment else { return }
-        do {
-            let source = try await environment.bookSources.linkFolder(at: url)
-            await sync.sync(only: source.id)
-        } catch {
-            errorMessage = String(localized: "Choose a folder you can open in the Files app, then try again.")
-        }
+        errorMessage = await FolderLinking.link(url, environment: environment, sync: sync)
     }
 }
 

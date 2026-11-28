@@ -4,10 +4,10 @@ import SwiftUI
 struct CollectionsView: View {
     var body: some View {
         NavigationStack {
-            ContentUnavailableView(
+            EmptyStateView(
                 "No Collections",
                 systemImage: "rectangle.stack",
-                description: Text("Collections you create will appear here.")
+                description: "Collections you create will appear here."
             )
             .navigationTitle("Collections")
         }

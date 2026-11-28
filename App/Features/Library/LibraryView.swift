@@ -44,12 +44,7 @@ struct LibraryView: View {
                         )
                     }
                 } else if books.isEmpty {
-                    ContentUnavailableView(
-                        "No Books Yet",
-                        systemImage: "books.vertical",
-                        description: Text("Import an EPUB or connect iCloud Drive, Dropbox, or OneDrive in Settings.")
-                            .foregroundStyle(.secondaryText)
-                    )
+                    LibraryEmptyView { showingImporter = true }
                 } else {
                     switch viewMode {
                     case .grid:
@@ -217,7 +212,7 @@ private struct LibrarySearch: ViewModifier {
 /// Shows an empty state centred as it is, or in a scroll view when larger Dynamic Type makes it taller than the
 /// space it has (the search bar leaves less room), so the text is never clipped. `ViewThatFits` rather than a
 /// `GeometryReader`-sized scroll view, whose height feeds back through the collapsing search bar.
-private struct ScrollableUnavailableView<Content: View>: View {
+struct ScrollableUnavailableView<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {

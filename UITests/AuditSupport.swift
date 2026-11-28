@@ -7,8 +7,9 @@ extension XCTestCase {
     @MainActor
     func auditAccessibility(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) throws {
         var issues: [String] = []
+        let firstRow = Self.firstRowY(app)
         try app.performAccessibilityAudit { issue in
-            if Self.isKnownSystemIssue(issue) { return true }
+            if Self.isKnownSystemIssue(issue) || Self.isOffScreenLazyCell(issue, firstRow: firstRow) { return true }
             let element = issue.element.map { "\($0.elementType.rawValue) \"\($0.label)\" \($0.frame)" } ?? "no element"
             issues.append("\(issue.compactDescription) on \(element): \(issue.detailedDescription)")
             return true
@@ -20,13 +21,34 @@ extension XCTestCase {
         }
     }
 
+    /// The top of the first book cell or collection header on screen, if any.
+    @MainActor
+    private static func firstRowY(_ app: XCUIApplication) -> CGFloat? {
+        let ids = ["library-book", "collection-header"]
+        let first = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ids)).firstMatch
+        return first.exists ? first.frame.minY : nil
+    }
+
+    /// The Dynamic Type check grows the text, which pushes lower book cells and collection headers off screen, and
+    /// the lazy grid or list then unloads them, so the audit can't measure them and reports "Dynamic Type font sizes
+    /// are partially unsupported". The first row is the same view and is still checked, so only lower rows are
+    /// skipped. See docs/UI_SPEC.md#all-screens.
+    @MainActor
+    private static func isOffScreenLazyCell(_ issue: XCUIAccessibilityAuditIssue, firstRow: CGFloat?) -> Bool {
+        guard issue.auditType == .dynamicType, let firstRow, let element = issue.element,
+            ["library-book", "collection-header"].contains(element.identifier)
+        else { return false }
+        return element.frame.minY > firstRow + 1
+    }
+
     /// Issues in UIKit's own search field that the app can't change: its clear button (×) is 20 pt, under the
-    /// audit's minimum hit area, and its fixed-height text field is reported as clipping at large Dynamic Type
+    /// audit's minimum hit area, its text field is a few points tall mid-animation, and its fixed-height text field is reported as clipping at large Dynamic Type
     /// sizes. Each exclusion is listed in docs/UI_SPEC.md#all-screens.
     @MainActor
     private static func isKnownSystemIssue(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         switch issue.auditType {
-        case .hitRegion: issue.element?.label == "Clear text"
+        // Its text field is reported as a few points tall while the bar collapses or expands.
+        case .hitRegion: issue.element?.label == "Clear text" || issue.element?.elementType == .searchField
         // The audit sometimes reports this one without an element, so match on its description too.
         case .textClipped:
             issue.element?.elementType == .searchField || issue.detailedDescription.contains("UISearchBarTextField")
