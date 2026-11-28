@@ -32,87 +32,97 @@ struct BookDetailsSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    LabeledField("Title") {
-                        TextField("Title", text: $details.title)
-                            .accessibilityIdentifier("details-title")
+            form
+                .disabled(isWorking)
+                .navigationTitle("Edit Details")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    // Icons: text in the navigation bar doesn't grow with Dynamic Type, which the audit flags.
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel", systemImage: "xmark") { dismiss() }
                     }
-                    LabeledField("Author") {
-                        TextField("Author", text: $details.author)
-                    }
-                    Picker("Name Order", selection: $details.authorFormat) {
-                        Text("First Last").tag(AuthorStoredFormat.firstLast)
-                        Text("Last, First").tag(AuthorStoredFormat.lastFirst)
-                        Text("As Written").tag(AuthorStoredFormat.unknown)
-                    }
-                    LabeledField("Publication Date") {
-                        TextField("Publication Date", text: $details.publicationDate, prompt: Text("YYYY-MM-DD"))
-                            .keyboardType(.numbersAndPunctuation)
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save", systemImage: "checkmark") { save() }
+                            .disabled(isWorking)
                     }
                 }
-                .autocorrectionDisabled()
-
-                Section {
-                    BookCover(book: book, authorFormat: authorFormat, files: environment?.files)
-                        .frame(width: coverWidth)
-                    PhotosPicker("Choose from Photos", selection: $photo, matching: .images)
-                    Button("Choose from Files") { showingFileImporter = true }
-                    if book.userEditedFields.contains(.cover) {
-                        Button("Reset to Original") { run { try await $0.resetCover(for: book.id) } }
-                    }
+                .onChange(of: photo) { _, item in
+                    guard let item else { return }
+                    photo = nil
+                    Task { await useImage { try await item.loadTransferable(type: Data.self) } }
                 }
-
-                Section {
-                    BookSourceRow(book: book)
-                    if book.isUserEdited {
-                        Button("Revert to File Metadata") { confirmingRevert = true }
-                            .foregroundStyle(.accessibleDestructive)
-                    }
+                .fileImporter(isPresented: $showingFileImporter, allowedContentTypes: [.image]) { result in
+                    guard case .success(let url) = result else { return }
+                    Task { await useImage { await Self.readImage(at: url) } }
                 }
-            }
-            .disabled(isWorking)
-            .navigationTitle("Edit Details")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                // Icons: text in the navigation bar doesn't grow with Dynamic Type, which the audit flags.
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                .confirmationDialog(
+                    "Revert to File Metadata?",
+                    isPresented: $confirmingRevert,
+                    titleVisibility: .visible
+                ) {
+                    Button("Revert", role: .destructive) { revert() }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("Your changes to this book's details and cover are undone.")
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", systemImage: "checkmark") { save() }
-                        .disabled(isWorking)
+                .alert(
+                    "Couldn't Save",
+                    isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
+                ) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text(errorMessage ?? "")
                 }
-            }
-            .onChange(of: photo) { _, item in
-                guard let item else { return }
-                photo = nil
-                Task { await useImage { try await item.loadTransferable(type: Data.self) } }
-            }
-            .fileImporter(isPresented: $showingFileImporter, allowedContentTypes: [.image]) { result in
-                guard case .success(let url) = result else { return }
-                Task { await useImage { await Self.readImage(at: url) } }
-            }
-            .confirmationDialog(
-                "Revert to File Metadata?",
-                isPresented: $confirmingRevert,
-                titleVisibility: .visible
-            ) {
-                Button("Revert", role: .destructive) { revert() }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Your changes to this book's details and cover are undone.")
-            }
-            .alert(
-                "Couldn't Save",
-                isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
-            ) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(errorMessage ?? "")
-            }
         }
         .tint(.accessibleAccent)
+    }
+
+    private var form: some View {
+        Form {
+            fieldsSection
+            coverSection
+            Section {
+                BookSourceRow(book: book)
+                if book.isUserEdited {
+                    Button("Revert to File Metadata") { confirmingRevert = true }
+                        .foregroundStyle(.accessibleDestructive)
+                }
+            }
+        }
+    }
+
+    private var fieldsSection: some View {
+        Section {
+            LabeledField("Title") {
+                TextField("Title", text: $details.title)
+                    .accessibilityIdentifier("details-title")
+            }
+            LabeledField("Author") {
+                TextField("Author", text: $details.author)
+            }
+            Picker("Name Order", selection: $details.authorFormat) {
+                Text("First Last").tag(AuthorStoredFormat.firstLast)
+                Text("Last, First").tag(AuthorStoredFormat.lastFirst)
+                Text("As Written").tag(AuthorStoredFormat.unknown)
+            }
+            LabeledField("Publication Date") {
+                TextField("Publication Date", text: $details.publicationDate, prompt: Text("YYYY-MM-DD"))
+                    .keyboardType(.numbersAndPunctuation)
+            }
+        }
+        .autocorrectionDisabled()
+    }
+
+    private var coverSection: some View {
+        Section {
+            BookCover(book: book, authorFormat: authorFormat, files: environment?.files)
+                .frame(width: coverWidth)
+            PhotosPicker("Choose from Photos", selection: $photo, matching: .images)
+            Button("Choose from Files") { showingFileImporter = true }
+            if book.userEditedFields.contains(.cover) {
+                Button("Reset to Original") { run { try await $0.resetCover(for: book.id) } }
+            }
+        }
     }
 
     private func save() {

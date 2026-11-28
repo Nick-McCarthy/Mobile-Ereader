@@ -164,3 +164,90 @@ struct PendingRemoval: Identifiable {
         }
     }
 }
+
+/// Handles the long-press menu for the library: provides `bookMenu` to the books inside, and shows the sheets,
+/// confirmations, and failures its items lead to. A download that fails uses the library's tap alert.
+struct BookMenuHost: ViewModifier {
+    @Binding var openFailure: OpenFailure?
+    @Environment(\.appEnvironment) private var environment
+    @State private var bookSheet: BookSheet?
+    @State private var removal: PendingRemoval?
+    @State private var menuFailure: String?
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.bookMenu, BookMenuAction { book, command in handle(command, for: book) })
+            .sheet(item: $bookSheet) { sheet in sheetView(sheet) }
+            .confirmationDialog(
+                removal?.title ?? "",
+                isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }),
+                titleVisibility: .visible,
+                presenting: removal
+            ) { removal in
+                Button(removal.buttonTitle, role: .destructive) { Task { await remove(removal) } }
+                Button("Cancel", role: .cancel) {}
+            } message: { removal in
+                Text(removal.message)
+            }
+            .alert(
+                "Couldn't Change the Book",
+                isPresented: Binding(get: { menuFailure != nil }, set: { if !$0 { menuFailure = nil } })
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(menuFailure ?? "")
+            }
+    }
+
+    @ViewBuilder
+    private func sheetView(_ sheet: BookSheet) -> some View {
+        switch sheet {
+        case .details(let book): BookDetailsSheet(book: book)
+        case .collections(let book): BookCollectionsSheet(book: book)
+        case .series(let book): BookSeriesSheet(book: book)
+        }
+    }
+
+    /// A long-press menu item (P3.6). Sheets and confirmations show here; the rest happens at once.
+    private func handle(_ command: BookMenuCommand, for book: Book) {
+        guard let environment else { return }
+        switch command {
+        case .editDetails: bookSheet = .details(book)
+        case .addToCollection: bookSheet = .collections(book)
+        case .addToSeries: bookSheet = .series(book)
+        case .download:
+            Task {
+                if let reason = await environment.opener.download(book.id) {
+                    openFailure = OpenFailure(title: book.title, reason: reason)
+                }
+            }
+        case .cancelDownload:
+            Task { await environment.downloads.cancel(book.id) }
+        case .removeDownload where book.isDetached:
+            // Its only copy: the book goes too, so ask first.
+            removal = PendingRemoval(book: book, kind: .downloadAndBook)
+        case .removeDownload:
+            Task {
+                do {
+                    try await environment.downloads.removeDownload(book.id)
+                } catch {
+                    menuFailure = String(localized: "The download of “\(book.title)” couldn't be removed. Try again.")
+                }
+            }
+        case .removeFromLibrary:
+            removal = PendingRemoval(book: book, kind: .fromLibrary)
+        }
+    }
+
+    private func remove(_ removal: PendingRemoval) async {
+        guard let environment else { return }
+        do {
+            switch removal.kind {
+            case .downloadAndBook: try await environment.downloads.removeDownload(removal.book.id)
+            case .fromLibrary: try await environment.editor.removeFromLibrary(removal.book.id)
+            }
+        } catch {
+            menuFailure = String(localized: "“\(removal.book.title)” couldn't be removed. Try again.")
+        }
+    }
+}
