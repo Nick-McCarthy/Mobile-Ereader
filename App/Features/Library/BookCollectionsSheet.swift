@@ -29,7 +29,8 @@ struct BookCollectionsSheet: View {
                     }
                 }
                 Section {
-                    Button("New Collection…", systemImage: "plus") {
+                    // Text only: with an icon, the audit reports the text as clipped at large sizes.
+                    Button("New Collection…") {
                         newName = ""
                         naming = true
                     }

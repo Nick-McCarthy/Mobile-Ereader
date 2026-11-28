@@ -29,7 +29,8 @@ struct BookSeriesSheet: View {
                             selected = selected == series.id ? nil : series.id
                         }
                     }
-                    Button("New Series…", systemImage: "plus") {
+                    // Text only: with an icon, the audit reports the text as clipped at large sizes.
+                    Button("New Series…") {
                         newName = ""
                         naming = true
                     }
