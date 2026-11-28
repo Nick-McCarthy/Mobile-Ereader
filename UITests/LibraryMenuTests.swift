@@ -28,7 +28,8 @@ final class LibraryMenuTests: XCTestCase {
         XCTAssertFalse(app.buttons["Download"].exists)
         XCTAssertFalse(app.buttons["Remove Download"].exists)
         edit.tap()
-        let title = app.textFields["details-title"]
+        // It wraps, so it is a text view rather than a text field.
+        let title = app.descendants(matching: .any).matching(identifier: "details-title").firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 5), "Edit Details didn't open")
         XCTAssertEqual(title.value as? String, "The Tombs of Atuan")
         try auditAccessibility(app)

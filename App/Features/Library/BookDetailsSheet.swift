@@ -94,11 +94,11 @@ struct BookDetailsSheet: View {
     private var fieldsSection: some View {
         Section {
             LabeledField("Title") {
-                TextField("Title", text: $details.title)
+                TextField("Title", text: $details.title, axis: .vertical)
                     .accessibilityIdentifier("details-title")
             }
             LabeledField("Author") {
-                TextField("Author", text: $details.author)
+                TextField("Author", text: $details.author, axis: .vertical)
             }
             Picker("Name Order", selection: $details.authorFormat) {
                 Text("First Last").tag(AuthorStoredFormat.firstLast)
@@ -106,7 +106,12 @@ struct BookDetailsSheet: View {
                 Text("As Written").tag(AuthorStoredFormat.unknown)
             }
             LabeledField("Publication Date") {
-                TextField("Publication Date", text: $details.publicationDate, prompt: Text("YYYY-MM-DD"))
+                TextField(
+                    "Publication Date",
+                    text: $details.publicationDate,
+                    prompt: Text("YYYY-MM-DD"),
+                    axis: .vertical
+                )
                     .keyboardType(.numbersAndPunctuation)
             }
         }
@@ -117,7 +122,8 @@ struct BookDetailsSheet: View {
         Section {
             BookCover(book: book, authorFormat: authorFormat, files: environment?.files)
                 .frame(width: coverWidth)
-            PhotosPicker("Choose from Photos", selection: $photo, matching: .images)
+            // A label of its own: the picker's built-in one doesn't grow with Dynamic Type.
+            PhotosPicker(selection: $photo, matching: .images) { Text("Choose from Photos") }
             Button("Choose from Files") { showingFileImporter = true }
             if book.userEditedFields.contains(.cover) {
                 Button("Reset to Original") { run { try await $0.resetCover(for: book.id) } }
@@ -132,7 +138,7 @@ struct BookDetailsSheet: View {
         Task {
             defer { isWorking = false }
             do {
-                try await editor.save(details, for: book.id)
+                try await editor.save(details.withoutLineBreaks, for: book.id)
                 dismiss()
             } catch {
                 errorMessage = Self.message(for: error)
@@ -197,7 +203,8 @@ struct BookDetailsSheet: View {
     }
 }
 
-/// A caption above a text field, rather than beside it, so neither is squeezed at large Dynamic Type sizes.
+/// A caption above a text field, rather than beside it, so neither is squeezed at large Dynamic Type sizes. The
+/// fields wrap (`axis: .vertical`), because a single-line field clips its text at large sizes.
 private struct LabeledField<Field: View>: View {
     let title: LocalizedStringKey
     @ViewBuilder let field: Field
@@ -236,5 +243,20 @@ private struct BookSourceRow: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension BookDetails {
+    /// The fields wrap, so Return could type a line break; none of them has one.
+    fileprivate var withoutLineBreaks: BookDetails {
+        func oneLine(_ text: String) -> String {
+            text.components(separatedBy: .newlines).joined(separator: " ")
+        }
+        return BookDetails(
+            title: oneLine(title),
+            author: oneLine(author),
+            authorFormat: authorFormat,
+            publicationDate: oneLine(publicationDate)
+        )
     }
 }
