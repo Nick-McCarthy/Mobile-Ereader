@@ -11,7 +11,8 @@ struct AppEnvironment: Sendable {
     let importer: LocalBookImporter
     /// Removes Keychain tokens left by an earlier install. Nil in UI tests, which never touch the Keychain.
     let tokenCleanup: OrphanedTokenCleanup?
-    /// UI tests only (`-UITestSeedBooks`): books in each download state, so audits see a non-empty library.
+    /// UI tests only (`-UITestSeedBooks`): books in each download state, and two collections, so audits see a
+    /// non-empty library.
     let uiTestSeedBooks: [Book]
     /// Removes detached books whose file is gone (docs/REMOTE_SOURCES.md#unlinking--detached-books).
     let detachedBookCheck: DetachedBookCheck
@@ -19,6 +20,8 @@ struct AppEnvironment: Sendable {
     let syncEngine: SyncEngine
     let downloads: DownloadManager
     let unlinker: SourceUnlinker
+    /// Tapping a book: open it, or download it first (P3.5).
+    let opener: BookOpener
     /// UI tests only (`-UITestLinkedFolder`): an empty folder to link as the iCloud source at launch.
     let uiTestLinkedFolder: URL?
 
@@ -37,7 +40,8 @@ struct AppEnvironment: Sendable {
         self.tokenCleanup = stores.map { OrphanedTokenCleanup(sources: sources, stores: $0) }
         self.uiTestSeedBooks = uiTestSeedBooks
         self.detachedBookCheck = DetachedBookCheck(books: repositories.books, files: files)
-        self.bookSources = BookSources(sources: sources)
+        let bookSources = BookSources(sources: sources)
+        self.bookSources = bookSources
         self.syncEngine = SyncEngine(
             books: repositories.books,
             series: repositories.series,
@@ -47,6 +51,13 @@ struct AppEnvironment: Sendable {
         let downloads = DownloadManager(books: repositories.books, files: files)
         self.downloads = downloads
         self.unlinker = SourceUnlinker(books: repositories.books, sources: sources, files: files, downloads: downloads)
+        self.opener = BookOpener(
+            books: repositories.books,
+            sources: sources,
+            files: files,
+            downloads: downloads,
+            remote: { bookSources.remote(for: $0) }
+        )
         self.uiTestLinkedFolder = uiTestLinkedFolder
     }
 
@@ -56,11 +67,35 @@ struct AppEnvironment: Sendable {
         if let uiTestLinkedFolder { _ = try? await bookSources.linkFolder(at: uiTestLinkedFolder) }
         _ = try? await tokenCleanup?.run()
         _ = try? await detachedBookCheck.run()
-        for book in uiTestSeedBooks { try? await repositories.books.save(book) }
+        for book in uiTestSeedBooks {
+            try? await repositories.books.save(book)
+            // A stand-in file, so the downloaded book opens; the reader placeholder doesn't read it.
+            if let path = book.localFilePath {
+                let url = files.url(forBookPath: path)
+                try? FileManager.default.createDirectory(
+                    at: url.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
+                try? Data("UI test".utf8).write(to: url)
+            }
+        }
+        if !uiTestSeedBooks.isEmpty { await seedUITestCollections() }
     }
 
-    /// A downloaded book part-read, a placeholder book not downloaded, one whose download failed, and one missing
-    /// from its folder. Remote books have no source, so they count as detached; that doesn't change how they show.
+    /// "Le Guin" holds both Le Guin books and "Favourites" one of them; the other two books are in none.
+    private func seedUITestCollections() async {
+        let collections = repositories.collections
+        guard let leGuin = try? await collections.createCollection(named: "Le Guin"),
+            let favourites = try? await collections.createCollection(named: "Favourites")
+        else { return }
+        try? await collections.addBook("uitest-book", toCollection: leGuin.id)
+        try? await collections.addBook("uitest-failed", toCollection: leGuin.id)
+        try? await collections.addBook("uitest-book", toCollection: favourites.id)
+    }
+
+    /// A downloaded book part-read (with a stand-in file), a placeholder book not downloaded, one whose download
+    /// failed, and one missing from its folder. Remote books have no source, so they count as detached; that doesn't
+    /// change how they show, and tapping one says its file is missing.
     private static var uiTestBooks: [Book] {
         var tombs = Book(
             id: "uitest-book",
@@ -69,6 +104,7 @@ struct AppEnvironment: Sendable {
             authorRaw: "Ursula K. Le Guin"
         )
         tombs.downloadState = .downloaded
+        tombs.localFilePath = "Books/local/uitest-book.epub"
         tombs.progression = 0.42
         tombs.publicationDate = "1971"
         tombs.publicationDateSort = 1971_0000
@@ -99,7 +135,13 @@ struct AppEnvironment: Sendable {
             )
             let seed = arguments.contains("-UITestSeedBooks") ? uiTestBooks : []
             // Each run starts in the default view mode and sort, whatever an earlier test chose.
-            for key in [LibraryViewMode.storageKey, LibrarySortMenu.sortKey, LibrarySortMenu.reversedKey] {
+            let keys = [
+                LibraryViewMode.storageKey,
+                LibrarySortMenu.sortKey,
+                LibrarySortMenu.reversedKey,
+                StoredIDSet.libraryCollapsedKey,
+            ]
+            for key in keys {
                 UserDefaults.standard.removeObject(forKey: key)
             }
             var folder: URL?
