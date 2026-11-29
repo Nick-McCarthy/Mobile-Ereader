@@ -1,18 +1,29 @@
+import Core
 import SwiftUI
 
 /// A screen Settings pushes.
 enum SettingsRoute: Hashable {
     case library
+    case authorNames
     case manage(CollectionsTabMode)
 }
 
-/// Settings › Library (P4.2): *Create Collection…* and *Create Series…* (the Collections tab's name prompt), and the
-/// *Manage Collections* / *Manage Series* lists. The author name format joins it in P4.3. See docs/UI_SPEC.md#settings.
+/// Settings › Library: *Author Names* (the author name format, P4.3), then *Create Collection…* and *Create Series…* (the Collections
+/// tab's name prompt) and the *Manage Collections* / *Manage Series* lists (P4.2). See docs/UI_SPEC.md#settings.
 struct LibrarySettingsView: View {
+    @AppStorage(AuthorDisplayFormat.storageKey) private var authorFormat = AuthorDisplayFormat.asStored
     @State private var prompt: ShelfNamePrompt?
 
     var body: some View {
         Form {
+            Section {
+                // A row to its own screen, so this one stays within the screen for the accessibility audit.
+                NavigationLink(value: SettingsRoute.authorNames) {
+                    LabeledContent("Author Names") {
+                        Text(authorFormat.title).foregroundStyle(.secondaryText)
+                    }
+                }
+            }
             Section {
                 // Text only: a Form button with an icon is reported as clipped at large Dynamic Type sizes.
                 Button("Create Collection…") { prompt = .newCollection }

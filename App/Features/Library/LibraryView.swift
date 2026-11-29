@@ -12,7 +12,7 @@ struct LibraryView: View {
     @Environment(\.appEnvironment) private var environment
     @Environment(BookImportController.self) private var importController
     @Environment(SyncCoordinator.self) private var sync
-    @AppStorage("authorDisplayFormat") private var authorFormat = AuthorDisplayFormat.asStored
+    @AppStorage(AuthorDisplayFormat.storageKey) private var authorFormat = AuthorDisplayFormat.asStored
     @AppStorage(LibraryViewMode.storageKey) private var viewMode = LibraryViewMode.grid
     @AppStorage(LibrarySortMenu.sortKey) private var sort = LibrarySortOrder.recentlyViewed
     @AppStorage(LibrarySortMenu.reversedKey) private var sortReversed = false

@@ -27,8 +27,10 @@ extension XCTestCase {
     private func auditIssues(_ app: XCUIApplication) throws -> [String] {
         var issues: [String] = []
         let firstRow = Self.firstRowY(app)
+        let lowerCells = Self.lowerBookCellFrames(app, firstRow: firstRow)
         try app.performAccessibilityAudit { issue in
-            if Self.isKnownSystemIssue(issue) || Self.isOffScreenLazyCell(issue, firstRow: firstRow) { return true }
+            if Self.isKnownSystemIssue(issue) { return true }
+            if Self.isOffScreenLazyCell(issue, firstRow: firstRow, lowerCells: lowerCells) { return true }
             let element = issue.element.map { "\($0.elementType.rawValue) \"\($0.label)\" \($0.frame)" } ?? "no element"
             issues.append("\(issue.compactDescription) on \(element): \(issue.detailedDescription)")
             return true
@@ -44,16 +46,31 @@ extension XCTestCase {
         return first.exists ? first.frame.minY : nil
     }
 
+    /// The frames of the book cells below the first row, taken before the audit: the audit sometimes reports a cell's
+    /// title or author rather than the cell itself.
+    @MainActor
+    private static func lowerBookCellFrames(_ app: XCUIApplication, firstRow: CGFloat?) -> [CGRect] {
+        guard let firstRow else { return [] }
+        return app.descendants(matching: .any).matching(identifier: "library-book").allElementsBoundByIndex
+            .map(\.frame)
+            .filter { $0.minY > firstRow + 1 }
+    }
+
     /// The Dynamic Type check grows the text, which pushes lower rows off screen (book cells; collection headers,
     /// *See All*, and empty-section messages; Settings' manage rows), and the lazy grid or list then unloads them, so
     /// the audit can't measure them and reports "Dynamic Type font sizes are partially unsupported". The first row is
-    /// the same view and is still checked, so only lower rows are skipped. See docs/UI_SPEC.md#all-screens.
+    /// the same view and is still checked, so only lower rows are skipped, along with text inside a lower book cell.
+    /// See docs/UI_SPEC.md#all-screens.
     @MainActor
-    private static func isOffScreenLazyCell(_ issue: XCUIAccessibilityAuditIssue, firstRow: CGFloat?) -> Bool {
-        guard issue.auditType == .dynamicType, let firstRow, let element = issue.element,
-            ["library-book", "collection-header", "see-all", "shelf-empty", "manage-row"].contains(element.identifier)
-        else { return false }
-        return element.frame.minY > firstRow + 1
+    private static func isOffScreenLazyCell(
+        _ issue: XCUIAccessibilityAuditIssue,
+        firstRow: CGFloat?,
+        lowerCells: [CGRect]
+    ) -> Bool {
+        guard issue.auditType == .dynamicType, let firstRow, let element = issue.element else { return false }
+        let rowIds = ["library-book", "collection-header", "see-all", "shelf-empty", "manage-row"]
+        if rowIds.contains(element.identifier) { return element.frame.minY > firstRow + 1 }
+        return lowerCells.contains { $0.insetBy(dx: -1, dy: -1).contains(element.frame) }
     }
 
     /// Issues in UIKit's own search field that the app can't change: its clear button (×) is 20 pt, under the

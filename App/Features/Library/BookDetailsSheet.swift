@@ -20,7 +20,7 @@ struct BookDetailsSheet: View {
     @State private var isWorking = false
     @Environment(\.appEnvironment) private var environment
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("authorDisplayFormat") private var authorFormat = AuthorDisplayFormat.asStored
+    @AppStorage(AuthorDisplayFormat.storageKey) private var authorFormat = AuthorDisplayFormat.asStored
     @ScaledMetric(relativeTo: .body) private var coverWidth = 72
 
     /// The largest image file read from Files; ImageIO still checks the pixel count.

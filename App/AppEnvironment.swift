@@ -1,4 +1,5 @@
 import BookStorage
+import Core
 import Foundation
 import LibraryServices
 import Persistence
@@ -157,6 +158,7 @@ struct AppEnvironment: Sendable {
                 StoredIDSet.collectionsCollapsedKey,
                 StoredIDSet.seriesCollapsedKey,
                 CollectionsTabMode.storageKey,
+                AuthorDisplayFormat.storageKey,
             ]
             for key in keys {
                 UserDefaults.standard.removeObject(forKey: key)

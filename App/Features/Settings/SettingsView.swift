@@ -25,6 +25,7 @@ struct SettingsView: View {
             .navigationDestination(for: SettingsRoute.self) { route in
                 switch route {
                 case .library: LibrarySettingsView()
+                case .authorNames: AuthorFormatView()
                 case .manage(let kind): ManageShelvesView(kind: kind)
                 }
             }
