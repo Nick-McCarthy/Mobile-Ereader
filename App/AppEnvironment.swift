@@ -71,7 +71,13 @@ struct AppEnvironment: Sendable {
         )
         self.editor = BookEditor(books: repositories.books, files: files)
         self.storage = LibraryStorage(books: repositories.books, files: files, downloads: downloads)
-        self.eraser = AppDataEraser(database: database, files: files, downloads: downloads, tokenCleanup: tokenCleanup)
+        self.eraser = AppDataEraser(
+            database: database,
+            files: files,
+            downloads: downloads,
+            syncEngine: syncEngine,
+            tokenCleanup: tokenCleanup
+        )
         self.uiTestLinkedFolder = uiTestLinkedFolder
         self.uiTestBookFile = uiTestBookFile
     }

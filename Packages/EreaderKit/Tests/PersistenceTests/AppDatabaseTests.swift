@@ -40,6 +40,33 @@ struct AppDatabaseTests {
         #expect(FileManager.default.fileExists(atPath: url.path(percentEncoded: false)))
     }
 
+    @Test("Erasing all data leaves none of it readable in the database file or its log")
+    func eraseLeavesNothingInTheFile() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("Database/library.sqlite")
+        let database = try AppDatabase.onDisk(at: url)
+        let marker = "Quixotically Unforgettable Marker"
+        try await database.writer.write { db in
+            for index in 0..<50 {
+                try insertBook(db, id: "b\(index)", title: "\(marker) \(index)", author: "Zanzibar Ottoline")
+            }
+        }
+
+        try await database.eraseAllData()
+
+        for suffix in ["", "-wal"] {
+            let file = URL(filePath: url.path(percentEncoded: false) + suffix)
+            guard let data = try? Data(contentsOf: file) else { continue }
+            let text = String(decoding: data, as: UTF8.self).lowercased()
+            #expect(!text.contains("quixotically"), "found in library.sqlite\(suffix)")
+            #expect(!text.contains("zanzibar"), "found in library.sqlite\(suffix)")
+        }
+        let count = try await database.writer.read { db in try Int.fetchOne(db, sql: "SELECT count(*) FROM book") }
+        #expect(count == 0)
+    }
+
     // MARK: Full-text search
 
     @Test("Search finds books by title, by author in either name order, and ignores diacritics")

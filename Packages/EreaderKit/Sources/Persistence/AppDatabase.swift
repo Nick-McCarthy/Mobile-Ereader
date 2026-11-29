@@ -45,14 +45,25 @@ public struct AppDatabase: Sendable {
 
     /// Deletes every row the app stored (books, positions, bookmarks, collections, series, sources, and the search
     /// index) in one transaction, keeping the schema, so open observations see an empty library rather than an
-    /// error. For *Delete All App Data* (P4.4).
+    /// error. Then compacts the file, so the deleted rows can't be recovered from it. For *Delete All App Data*
+    /// (P4.4, audit F2-G2).
     public func eraseAllData() async throws {
-        try await writer.write { db in
-            for table in [
-                "reading_position", "bookmark", "collection_book", "series_book", "book", "collection", "series",
-                "library_source", "book_fts",
-            ] {
-                try db.execute(sql: "DELETE FROM \(table)")
+        try await writer.writeWithoutTransaction { db in
+            try db.inTransaction {
+                for table in [
+                    "reading_position", "bookmark", "collection_book", "series_book", "book", "collection", "series",
+                    "library_source", "book_fts",
+                ] {
+                    try db.execute(sql: "DELETE FROM \(table)")
+                }
+                return .commit
+            }
+            // Deleted rows stay in the file's free pages and in the write-ahead log until overwritten (audit
+            // F2-G2). VACUUM rebuilds the file without them; the checkpoint copies that into the database and
+            // empties the log.
+            try db.execute(sql: "VACUUM")
+            if try String.fetchOne(db, sql: "PRAGMA journal_mode") == "wal" {
+                try db.checkpoint(.truncate)
             }
         }
     }

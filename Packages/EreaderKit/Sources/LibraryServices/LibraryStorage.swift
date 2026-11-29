@@ -107,6 +107,8 @@ public struct AppDataEraser: Sendable {
     let database: AppDatabase
     let files: BookFileStore
     let downloads: DownloadManager
+    /// Stopped first, so a sync can't save books, series, or covers after the erase (audit F2-C1).
+    let syncEngine: SyncEngine?
     /// Deletes every token whose source is gone, which after the erase is all of them. Nil in UI tests.
     let tokenCleanup: OrphanedTokenCleanup?
 
@@ -114,15 +116,18 @@ public struct AppDataEraser: Sendable {
         database: AppDatabase,
         files: BookFileStore,
         downloads: DownloadManager,
+        syncEngine: SyncEngine?,
         tokenCleanup: OrphanedTokenCleanup?
     ) {
         self.database = database
         self.files = files
         self.downloads = downloads
+        self.syncEngine = syncEngine
         self.tokenCleanup = tokenCleanup
     }
 
     public func eraseAll() async throws {
+        await syncEngine?.cancelAndWait()
         await downloads.cancelAllAndWait()
         // The database first: if a later step fails, nothing points at missing files, and the launch-time token
         // cleanup removes any token left behind.

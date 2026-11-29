@@ -34,23 +34,24 @@ final class SyncCoordinator {
     func sync(only sourceId: LibrarySource.ID? = nil) async {
         guard !isSyncing else { return }
         isSyncing = true
-        defer {
-            isSyncing = false
-            running = nil
-        }
-        let linked = (try? await bookSources.linkedSources()) ?? []
-        let targets = bookSources.syncTargets(for: linked.filter { sourceId == nil || $0.id == sourceId })
-        guard !targets.isEmpty else { return }
-        progress = [:]
-
-        let engine = engine
-        let task = Task {
-            for await update in engine.run(targets) {
-                progress[update.sourceId] = update
-            }
-        }
+        // Everything runs in `running` from the start, so `cancel()` and `reset()` can't miss a sync that is
+        // still looking up its sources (audit F2-C1).
+        let task = Task { await self.runSync(only: sourceId) }
         running = task
         await task.value
+        running = nil
+        isSyncing = false
+    }
+
+    private func runSync(only sourceId: LibrarySource.ID?) async {
+        let linked = (try? await bookSources.linkedSources()) ?? []
+        let targets = bookSources.syncTargets(for: linked.filter { sourceId == nil || $0.id == sourceId })
+        guard !targets.isEmpty, !Task.isCancelled else { return }
+        progress = [:]
+        // Cancelling this task ends the stream, which cancels the engine's sync.
+        for await update in engine.run(targets) {
+            progress[update.sourceId] = update
+        }
         await bookSources.saveRefreshedBookmarks(targets)
     }
 
@@ -60,10 +61,11 @@ final class SyncCoordinator {
     }
 
     /// Stops the running sync, waits for it to end, and forgets every source's progress, for *Delete All App
-    /// Data* (P4.4).
+    /// Data* (P4.4): returns only once the engine itself has stopped writing (audit F2-C1).
     func reset() async {
         running?.cancel()
         await running?.value
+        await engine.cancelAndWait()
         progress = [:]
     }
 }
