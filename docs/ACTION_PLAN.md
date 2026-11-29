@@ -117,6 +117,16 @@ From [`audit-stage-1-findings.md`](audit-stage-1-findings.md). High before P2.5;
 - [x] **P4.5 Series auto-population** from `calibre:series` / EPUB 3 collection metadata during sync (non-destructive to user assignments).
   *Status:* done with P2.7: sync (like local import) saves the EPUB's series unless the user already put the book in a series.
 
+## Audit stage 2 fixes
+From [`audit-stage-2-findings.md`](audit-stage-2-findings.md). High before P5.2; Medium before P5.8 unless noted; Low when the file is next touched. Each fix has its own test and CI run.
+
+- [ ] **A2.1 Keep book content offline** (F2-A1 High, F2-A2, F2-J2). Stop every `http`/`https` load and non-link navigation from book content. The likely route is a `WKContentRuleList` that blocks remote URLs, added to each spread web view's `userContentController`: Readium 3.11.1 doesn't expose the web view configuration, so this needs the owner's choice between reaching the web views through the navigator's view hierarchy and asking Readium upstream for a hook. Add a UI-test EPUB that references a remote image and a scripted redirect, and show both are blocked. Update `READER.md` (including F2-A2's note) and the `SECURITY_AND_APP_STORE.md` checklist.
+- [ ] **A2.2 Delete All App Data waits for sync** (F2-C1 High, F2-G2). Make `SyncCoordinator.reset()` wait until the engine's own sync has stopped, not just the stream reader. Set `running` before the first `await`, so a reset or cancel in that window isn't lost. Have the erase refuse (or wait) while `SyncEngine` is syncing. Clear SQLite's free pages after the erase (`secure_delete`, or `VACUUM` plus `wal_checkpoint(TRUNCATE)`). Test: an erase during a held sync leaves the database empty.
+- [ ] **A2.3 One download per book** (F2-B1, F2-B2). Register the download task in `DownloadManager.download` before any `await`, so concurrent calls join it. If the database update fails after `commitDownload`, delete a freshly committed file that nothing references. Test: two `download` calls started together make one remote download, and cancelling at the commit step leaves no orphaned file.
+- [ ] **A2.4 Narrow the list-row audit exclusion** (F2-F1). Skip a Dynamic Type report only when its element is outside the window at audit time. Re-run every audit and fix any real issues it then reports.
+- [ ] **A2.5 Room for the UI tests** (F2-J1). Raise the UI-test step timeout and the job limit, or split the UI tests across parallel jobs, so P5.2–P5.8 fit. Record the step time in `CI_AND_BUILD.md`.
+- [ ] **A2.6 Low findings** (F2-C2, F2-D1, F2-D2, F2-E1, F2-G1, F2-I1). Fix each one when its file is next touched: the reader ones (C2, D2, I1) with P5.2; the others when their files change.
+
 ## Phase 5 — Reader
 
 Spec: [`READER.md`](READER.md).
