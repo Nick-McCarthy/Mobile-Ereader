@@ -31,7 +31,7 @@ public actor ReadingPositionSaver {
         timer = Task { [weak self] in
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
-            await self?.flush()
+            await self?.timerFired()
         }
     }
 
@@ -39,6 +39,17 @@ public actor ReadingPositionSaver {
     public func flush() async {
         timer?.cancel()
         timer = nil
+        await save()
+    }
+
+    /// The wait ended. The timer isn't cancelled here: it runs the save, and a cancelled task's database write
+    /// would throw.
+    private func timerFired() async {
+        timer = nil
+        await save()
+    }
+
+    private func save() async {
         guard let pending else { return }
         self.pending = nil
         let position = ReadingPosition(bookId: bookId, locatorJSON: pending.locatorJSON)
