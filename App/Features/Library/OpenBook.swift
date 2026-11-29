@@ -21,14 +21,14 @@ extension EnvironmentValues {
 /// that couldn't open one.
 struct BookOpeningHost: ViewModifier {
     @Environment(\.appEnvironment) private var environment
-    /// The book open in the reader (a placeholder until Phase 5), and the last tap that couldn't open one.
+    /// The book open in the reader, and the last tap that couldn't open one.
     @State private var reading: Book?
     @State private var openFailure: OpenFailure?
 
     func body(content: Content) -> some View {
         content
             .environment(\.openBook, OpenBookAction { book in Task { await open(book) } })
-            .fullScreenCover(item: $reading) { book in ReaderPlaceholderView(book: book) }
+            .fullScreenCover(item: $reading) { book in ReaderView(book: book) }
             .modifier(BookMenuHost(openFailure: $openFailure))
             .alert(
                 openFailure?.alertTitle ?? "",
@@ -87,29 +87,5 @@ struct OpenFailure: Identifiable {
         case .downloadFailed:
             String(localized: "“\(title)” couldn't be downloaded. Try again.")
         }
-    }
-}
-
-/// Stands in for the reader until Phase 5 (docs/READER.md): the book that would open, and a way back.
-struct ReaderPlaceholderView: View {
-    let book: Book
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            ContentUnavailableView(
-                book.title,
-                systemImage: "book",
-                description: Text("The reader arrives in a later version.").foregroundStyle(.secondaryText)
-            )
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    // An icon: text in the navigation bar doesn't grow with Dynamic Type, which the audit flags.
-                    Button("Close", systemImage: "xmark") { dismiss() }
-                }
-            }
-        }
-        // A full-screen cover doesn't always take the tab view's tint.
-        .tint(.accessibleAccent)
     }
 }
