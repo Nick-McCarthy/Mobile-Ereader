@@ -1,8 +1,8 @@
 import Persistence
 import SwiftUI
 
-/// Settings tab: book sources and sync (P2.8), and *Library* for creating and managing collections and series
-/// (P4.2); the author name format, storage, and privacy arrive later in Phase 4. See docs/UI_SPEC.md#settings.
+/// Settings tab: book sources and sync (P2.8), then *Library* (author names, collections, and series; P4.2, P4.3),
+/// *Storage*, and *About & Privacy* (P4.4), each a screen of its own. See docs/UI_SPEC.md#settings.
 struct SettingsView: View {
     @Environment(\.appEnvironment) private var environment
     @State private var sources: [LibrarySource] = []
@@ -12,11 +12,6 @@ struct SettingsView: View {
             Form {
                 BookSourcesSection(sources: sources)
                 librarySection
-                // No "About" header: with the Library row above, the audit's larger text pushes a header here off
-                // screen. P4.4 replaces this with an About & Privacy screen.
-                Section {
-                    InfoRow(label: "Version", value: Self.appVersion)
-                }
             }
             .navigationTitle("Settings")
             .navigationDestination(for: SourceRoute.self) { route in
@@ -26,6 +21,10 @@ struct SettingsView: View {
                 switch route {
                 case .library: LibrarySettingsView()
                 case .authorNames: AuthorFormatView()
+                case .storage: StorageSettingsView()
+                case .about: AboutPrivacyView()
+                case .licences: LicencesView()
+                case .licence(let package): LicenceTextView(package: package)
                 case .manage(let kind): ManageShelvesView(kind: kind)
                 }
             }
@@ -42,15 +41,13 @@ struct SettingsView: View {
         }
     }
 
-    /// One row to a screen of its own, so the top level stays within one screen (rows below the fold, or under the
-    /// tab bar, can't be checked by the accessibility audit; see docs/UI_SPEC.md#settings).
+    /// A row per group, each to a screen of its own, so the top level stays within one screen (rows below the
+    /// fold, or under the tab bar, can't be checked by the accessibility audit; see docs/UI_SPEC.md#settings).
     private var librarySection: some View {
         Section {
             NavigationLink("Library", value: SettingsRoute.library)
+            NavigationLink("Storage", value: SettingsRoute.storage)
+            NavigationLink("About & Privacy", value: SettingsRoute.about)
         }
-    }
-
-    private static var appVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–"
     }
 }

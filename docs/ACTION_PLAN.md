@@ -112,7 +112,8 @@ From [`audit-stage-1-findings.md`](audit-stage-1-findings.md). High before P2.5;
   *Status:* done. Settings › Library (a screen of its own) has *Create Collection…*, *Create Series…*, and *Manage Collections* / *Manage Series* (`ManageShelvesView`: rename by tap, delete by swipe or long press, `+`, *Reorder*), sharing the Collections tab's prompts. Details in [`UI_SPEC.md`](UI_SPEC.md#settings) (as implemented, P4.2).
 - [x] **P4.3 Author name format setting** with live preview; applies app-wide immediately.
   *Status:* done. Settings › Library › *Author Names*: an inline picker with a preview of two sample authors (one stored each way), on the `@AppStorage` key every view reads. Details in [`UI_SPEC.md`](UI_SPEC.md#settings) (as implemented, P4.3).
-- [ ] **P4.4 Storage & privacy settings** — downloads size, Remove All Downloads, Delete All App Data, licences, privacy policy link.
+- [x] **P4.4 Storage & privacy settings** — downloads size, Remove All Downloads, Delete All App Data, licences, privacy policy link.
+  *Status:* done, except the privacy policy link, which stays hidden until there's a hosted policy (open question 4). Settings › Storage (`LibraryStorage`: sizes, *Remove All Downloads*) and Settings › About & Privacy (version, privacy statement, licences for every resolved package, *Delete All App Data* via `AppDataEraser`). Details in [`UI_SPEC.md`](UI_SPEC.md#settings) (as implemented, P4.4).
 - [x] **P4.5 Series auto-population** from `calibre:series` / EPUB 3 collection metadata during sync (non-destructive to user assignments).
   *Status:* done with P2.7: sync (like local import) saves the EPUB's series unless the user already put the book in a series.
 
@@ -147,3 +148,4 @@ Spec: [`READER.md`](READER.md).
 1. **Distribution:** personal use only, or public App Store? (Public needs Dropbox production approval and Microsoft publisher verification, both free.)
 2. **Bundled fonts:** any specific fonts wanted beyond system serif/sans and an accessibility font?
 3. **Remove from Library for synced books:** P3.6 offers it only for local imports and detached books, because a linked source's book would come back at the next sync. Should it be offered for synced books too, remembering the removed file so sync skips it (an "excluded files" list, with a way to undo in Settings)?
+4. **Privacy policy URL:** where will the privacy policy be hosted (for example a GitHub Pages page in this repository)? Apple requires it, and so do Dropbox production approval and Microsoft publisher verification. Settings › About & Privacy shows a *Privacy Policy* link once `AboutPrivacyView.privacyPolicyURL` is set.

@@ -92,6 +92,11 @@ public actor DownloadManager {
         }
     }
 
+    /// Cancels every running download and waits until each has stopped (and restored its book's state).
+    public func cancelAllAndWait() async {
+        await cancelAndWait(Array(tasks.keys))
+    }
+
     /// Deletes the book's downloaded file (cancelling a running download first). A detached book can't be
     /// downloaded again, so it is removed from the library along with its file and cover; the UI must have
     /// asked first (UI_SPEC "Remove Download & Book").

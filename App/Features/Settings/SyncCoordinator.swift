@@ -58,4 +58,12 @@ final class SyncCoordinator {
     func cancel() {
         running?.cancel()
     }
+
+    /// Stops the running sync, waits for it to end, and forgets every source's progress, for *Delete All App
+    /// Data* (P4.4).
+    func reset() async {
+        running?.cancel()
+        await running?.value
+        progress = [:]
+    }
 }

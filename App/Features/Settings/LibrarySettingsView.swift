@@ -5,11 +5,16 @@ import SwiftUI
 enum SettingsRoute: Hashable {
     case library
     case authorNames
+    case storage
+    case about
+    case licences
+    case licence(Acknowledgement)
     case manage(CollectionsTabMode)
 }
 
-/// Settings › Library: *Author Names* (the author name format, P4.3), then *Create Collection…* and *Create Series…* (the Collections
-/// tab's name prompt) and the *Manage Collections* / *Manage Series* lists (P4.2). See docs/UI_SPEC.md#settings.
+/// Settings › Library: *Author Names* (the author name format, P4.3), then *Create Collection…* and *Create
+/// Series…* (the Collections tab's name prompt) and the *Manage Collections* / *Manage Series* lists (P4.2).
+/// See docs/UI_SPEC.md#settings.
 struct LibrarySettingsView: View {
     @AppStorage(AuthorDisplayFormat.storageKey) private var authorFormat = AuthorDisplayFormat.asStored
     @State private var prompt: ShelfNamePrompt?
