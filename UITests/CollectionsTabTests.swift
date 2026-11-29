@@ -105,6 +105,8 @@ final class CollectionsTabTests: XCTestCase {
     @MainActor
     func testDarkModeCollectionsPassAudit() throws {
         XCUIDevice.shared.appearance = .dark
+        // Lets the switch finish before the app launches, so the first screen isn't audited mid-change.
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
         addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = .light }
         let app = launchOnCollectionsTab()
         XCTAssertTrue(header(app, "Le Guin, 2 books").waitForExistence(timeout: 10))

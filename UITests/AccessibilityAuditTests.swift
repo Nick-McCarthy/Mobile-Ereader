@@ -96,6 +96,8 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     private func useDarkMode() {
         XCUIDevice.shared.appearance = .dark
+        // Lets the switch finish before the app launches, so the first screen isn't audited mid-change.
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
         addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = .light }
     }
 

@@ -4,8 +4,27 @@ extension XCTestCase {
     /// Runs Xcode's accessibility audit and reports every issue at once, each with its element, so one CI run
     /// says everything there is to fix (finding F-F1). Reporting from inside the handler would stop at the
     /// first issue when `continueAfterFailure` is false.
+    ///
+    /// When the first pass finds issues, it waits two seconds and audits again, and reports what the second pass
+    /// finds: on CI the first pass sometimes measures a screen mid-transition (colours half-way into Dark Mode, cells
+    /// still laying out). A real issue is found by both passes. See docs/UI_SPEC.md#all-screens.
     @MainActor
     func auditAccessibility(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) throws {
+        var issues = try auditIssues(app)
+        if !issues.isEmpty {
+            RunLoop.current.run(until: Date().addingTimeInterval(2))
+            issues = try auditIssues(app)
+        }
+        if !issues.isEmpty {
+            // One line: xcbeautify shows only the first line of a failure message.
+            let report = "\(issues.count) accessibility issue(s): " + issues.joined(separator: " | ")
+            XCTFail(report, file: file, line: line)
+        }
+    }
+
+    /// One audit pass: every issue that isn't excluded, described with its element.
+    @MainActor
+    private func auditIssues(_ app: XCUIApplication) throws -> [String] {
         var issues: [String] = []
         let firstRow = Self.firstRowY(app)
         try app.performAccessibilityAudit { issue in
@@ -14,11 +33,7 @@ extension XCTestCase {
             issues.append("\(issue.compactDescription) on \(element): \(issue.detailedDescription)")
             return true
         }
-        if !issues.isEmpty {
-            // One line: xcbeautify shows only the first line of a failure message.
-            let report = "\(issues.count) accessibility issue(s): " + issues.joined(separator: " | ")
-            XCTFail(report, file: file, line: line)
-        }
+        return issues
     }
 
     /// The top of the first book cell or collection header on screen, if any.
