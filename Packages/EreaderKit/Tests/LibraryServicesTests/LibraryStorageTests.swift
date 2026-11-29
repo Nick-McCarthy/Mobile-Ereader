@@ -129,7 +129,13 @@ struct LibraryStorageTests {
         let tokens = InMemoryTokenStore()
         try tokens.save(OAuthTokens(accessToken: "a", refreshToken: "r", expiresAt: nil), forSource: source.id)
         let cleanup = OrphanedTokenCleanup(sources: repositories.sources, stores: [.dropbox: tokens])
-        let eraser = AppDataEraser(database: database, files: files, downloads: downloads, tokenCleanup: cleanup)
+        let eraser = AppDataEraser(
+            database: database,
+            files: files,
+            downloads: downloads,
+            syncEngine: nil,
+            tokenCleanup: cleanup
+        )
 
         try await eraser.eraseAll()
 
@@ -146,5 +152,52 @@ struct LibraryStorageTests {
         _ = try await repositories.collections.createCollection(named: "Favourites")
         try await repositories.books.save(Book(id: "new", sourceKind: .local, title: "New", authorRaw: "E"))
         #expect(try await repositories.books.fetchLibrary(LibraryQuery()).map(\.id) == ["new"])
+    }
+
+    @Test("Delete All App Data stops a running sync first, so nothing it read comes back", .timeLimit(.minutes(1)))
+    func eraseDuringSync() async throws {
+        defer { cleanUp() }
+        // Without ranged reads, the metadata read downloads the file, which the fake holds mid-way.
+        let remote = FakeRemoteSource(kind: .iCloud, supportsRangedReads: false)
+        let linked = LibrarySource(kind: .iCloud, rootId: "", rootDisplayPath: "/")
+        try await repositories.sources.addSource(linked)
+        let book = try await EPUBBytes.make(title: "A Wizard of Earthsea", series: ("Earthsea", 1))
+        _ = await remote.putFile("/Earthsea.epub", data: book)
+        await remote.holdDownloads()
+        let engine = SyncEngine(
+            books: repositories.books,
+            series: repositories.series,
+            sources: repositories.sources,
+            files: files
+        )
+        let sync = Task { try await engine.sync([SyncTarget(source: linked, remote: remote)]) }
+        var waited = 0
+        while await remote.heldDownloads == 0, waited < 5_000 {
+            waited += 1
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        try #require(await remote.heldDownloads == 1, "the metadata read never started")
+        let eraser = AppDataEraser(
+            database: database,
+            files: files,
+            downloads: downloads,
+            syncEngine: engine,
+            tokenCleanup: nil
+        )
+
+        try await eraser.eraseAll()
+
+        #expect(await engine.isSyncing == false)
+        await remote.releaseDownloads()
+        #expect(try await sync.value[linked.id] == .cancelled)
+        #expect(try await repositories.books.fetchLibrary(LibraryQuery()).isEmpty)
+        #expect(try await firstValue(of: repositories.series.observeSeries()).isEmpty)
+        #expect(try await repositories.sources.source(id: linked.id) == nil)
+        #expect(!exists(files.coversDirectory))
+    }
+
+    private func firstValue<T: Sendable>(of stream: AsyncThrowingStream<T, any Error>) async throws -> T {
+        for try await value in stream { return value }
+        throw CancellationError()
     }
 }

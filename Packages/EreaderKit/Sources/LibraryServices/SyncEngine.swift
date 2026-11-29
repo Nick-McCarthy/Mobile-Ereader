@@ -84,7 +84,8 @@ public actor SyncEngine {
     let limits: EPUBLimits
     let retry: RetryPolicy
     let now: @Sendable () -> Date
-    private var isSyncing = false
+    /// The running sync, so `cancelAndWait()` can stop it and wait until it has (audit F2-C1).
+    private var activeSync: Task<[LibrarySource.ID: SyncOutcome], Never>?
 
     public init(
         books: any BookRepository,
@@ -123,15 +124,41 @@ public actor SyncEngine {
 
     /// Syncs the targets one after another. One source failing doesn't stop the others.
     /// Throws `SyncEngineError.alreadySyncing` if a sync is running.
+    /// Cancelling the calling task cancels the sync.
     @discardableResult
     public func sync(
         _ targets: [SyncTarget],
         progress: @escaping @Sendable (SyncProgress) -> Void = { _ in }
     ) async throws -> [LibrarySource.ID: SyncOutcome] {
-        guard !isSyncing else { throw SyncEngineError.alreadySyncing }
-        isSyncing = true
-        defer { isSyncing = false }
+        // Registered before any suspension, so a second call or `cancelAndWait()` always sees it.
+        guard activeSync == nil else { throw SyncEngineError.alreadySyncing }
+        let task = Task { await self.syncAll(targets, progress: progress) }
+        activeSync = task
+        defer { activeSync = nil }
+        return await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
+    }
 
+    /// Whether a sync is running.
+    public var isSyncing: Bool {
+        activeSync != nil
+    }
+
+    /// Cancels the running sync, if any, and returns once it has stopped writing: for *Delete All App Data*, which
+    /// must not erase while a sync could still save books, series, or covers (audit F2-C1).
+    public func cancelAndWait() async {
+        guard let activeSync else { return }
+        activeSync.cancel()
+        _ = await activeSync.value
+    }
+
+    private func syncAll(
+        _ targets: [SyncTarget],
+        progress: @escaping @Sendable (SyncProgress) -> Void
+    ) async -> [LibrarySource.ID: SyncOutcome] {
         var outcomes: [LibrarySource.ID: SyncOutcome] = [:]
         for target in targets {
             if Task.isCancelled {
