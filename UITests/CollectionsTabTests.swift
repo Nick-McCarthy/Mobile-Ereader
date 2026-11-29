@@ -44,7 +44,8 @@ final class CollectionsTabTests: XCTestCase {
         let created = header(app, "Sci-Fi, 0 books")
         XCTAssertTrue(created.waitForExistence(timeout: 10), "The new collection didn't appear")
 
-        created.swipeLeft()
+        // The header's long-press menu, which has the same items as its swipe actions.
+        created.press(forDuration: 1.5)
         let rename = app.buttons["Rename"]
         XCTAssertTrue(rename.waitForExistence(timeout: 5))
         rename.tap()
@@ -64,7 +65,7 @@ final class CollectionsTabTests: XCTestCase {
         XCTAssertTrue(app.alerts["Couldn't Save"].waitForExistence(timeout: 10))
         app.alerts.buttons["OK"].tap()
 
-        renamed.swipeLeft()
+        renamed.press(forDuration: 1.5)
         let delete = app.buttons["Delete"]
         XCTAssertTrue(delete.waitForExistence(timeout: 5))
         delete.tap()

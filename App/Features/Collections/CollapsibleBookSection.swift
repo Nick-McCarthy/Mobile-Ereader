@@ -8,7 +8,7 @@ import SwiftUI
 /// the section, and when expanded a horizontal row of covers. The toggle is a row rather than the section header,
 /// because the list dims header text below the contrast the accessibility audit asks for. Shared by the library's
 /// collections view (P3.4) and the Collections tab (P4.1), which adds a label under each cover (a series number),
-/// a message for an empty section, a *See All* row, and swipe actions on the header row.
+/// a message for an empty section, a *See All* row, and swipe actions and a long-press menu on the header row.
 /// See docs/UI_SPEC.md#collections-tab.
 struct CollapsibleBookSection<Actions: View>: View {
     let title: String
@@ -23,13 +23,12 @@ struct CollapsibleBookSection<Actions: View>: View {
     var emptyMessage: LocalizedStringKey = "No books."
     /// Where *See All* goes, or nil for no *See All* row.
     var seeAll: ShelfRoute?
-    /// Swipe actions on the header row (VoiceOver offers them as actions).
+    /// Swipe actions and a long-press menu on the header row (VoiceOver offers them as actions).
     @ViewBuilder var headerActions: Actions
 
     var body: some View {
         Section {
-            SectionHeaderButton(title: title, count: books.count, isExpanded: $isExpanded)
-                .swipeActions(edge: .trailing, allowsFullSwipe: false) { headerActions }
+            header
             if isExpanded {
                 if books.isEmpty {
                     Text(emptyMessage)
@@ -55,6 +54,20 @@ struct CollapsibleBookSection<Actions: View>: View {
                     }
                 }
             }
+        }
+    }
+}
+
+extension CollapsibleBookSection {
+    @ViewBuilder
+    fileprivate var header: some View {
+        let button = SectionHeaderButton(title: title, count: books.count, isExpanded: $isExpanded)
+        if Actions.self == EmptyView.self {
+            button
+        } else {
+            button
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) { headerActions }
+                .contextMenu { headerActions }
         }
     }
 }
