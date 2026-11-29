@@ -6,6 +6,8 @@ struct Acknowledgement: Identifiable, Hashable {
     let name: String
     /// `App/Resources/Licenses/<file>.txt`.
     let file: String
+    /// What VoiceOver reads, when the name looks like a file name to the accessibility audit ("SQLite.swift").
+    var spokenName: String?
 
     var id: String { file }
 
@@ -18,7 +20,7 @@ struct Acknowledgement: Identifiable, Hashable {
         Acknowledgement(name: "DifferenceKit", file: "differencekit"),
         Acknowledgement(name: "Fuzi (Readium fork)", file: "fuzi"),
         Acknowledgement(name: "GCDWebServer (Readium fork)", file: "gcdwebserver"),
-        Acknowledgement(name: "SQLite.swift", file: "sqlite.swift"),
+        Acknowledgement(name: "SQLite.swift", file: "sqlite.swift", spokenName: "SQLite Swift"),
         Acknowledgement(name: "SwiftSoup", file: "swiftsoup"),
         Acknowledgement(name: "Zip", file: "zip"),
     ]
@@ -37,6 +39,7 @@ struct LicencesView: View {
     var body: some View {
         List(Acknowledgement.all) { package in
             NavigationLink(package.name, value: SettingsRoute.licence(package))
+                .accessibilityLabel(package.spokenName ?? package.name)
                 .accessibilityIdentifier("licence-row")
         }
         .navigationTitle("Licences")
