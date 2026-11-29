@@ -1,0 +1,24 @@
+This project is not affiliated with or endorsed by the Readium Foundation or the OPDS community.
+
+Portions of this repository are derived from Readium projects
+(https://github.com/readium), distributed under the BSD 3-Clause License:
+
+  Copyright (c) 2017, Readium Foundation (webpub-manifest, architecture, lcp-specs, and others)
+  Copyright (c) 2022, Readium Foundation (ts-toolkit)
+
+- skills/*/references/*.md summarize and briefly quote Readium specifications
+  and documentation; each file lists the upstream repo, commit and paths it was
+  written from in its frontmatter.
+- skills/readium-lcp/evals/fixtures/license-example.lcpl and status-example.json
+  are the example documents from readium/lcp-specs (releases/lcp/latest.md and
+  releases/lsd/latest.md).
+- skills/opds-catalogs/evals/fixtures/test-catalog-*.json are from
+  opds-community/test-catalog (BSD 3-Clause, Copyright (c) 2018, OPDS Community);
+  auth-document.json and progression.json are the examples from
+  opds-community/drafts. References under skills/opds-*/ summarize the OPDS
+  specifications and drafts (opds-community/specs, drafts, registry).
+- The official Readium and OPDS JSON Schemas and the Readium CLI are downloaded at run
+  time from github.com/readium and are not redistributed here.
+
+Redistribution of those portions must retain the upstream copyright notice,
+the list of conditions, and the disclaimer of the BSD 3-Clause License.
