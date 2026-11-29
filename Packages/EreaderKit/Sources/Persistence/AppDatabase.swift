@@ -56,6 +56,9 @@ public struct AppDatabase: Sendable {
                 ] {
                     try db.execute(sql: "DELETE FROM \(table)")
                 }
+                // FTS5 records deletions as markers and keeps the old terms in its index until a merge. Rebuilding
+                // from the (now empty) table drops them, so VACUUM can then clear the pages.
+                try db.execute(sql: "INSERT INTO book_fts(book_fts) VALUES('rebuild')")
                 return .commit
             }
             // Deleted rows stay in the file's free pages and in the write-ahead log until overwritten (audit
