@@ -119,6 +119,13 @@ public struct BookFileStore: Sendable {
         try Self.removeIfPresent(url(forCoverPath: path))
     }
 
+    /// Deletes every stored book (`Books/`) and cover thumbnail (`Caches/Covers`), for *Delete All App Data*
+    /// (P4.4). The database is elsewhere and isn't touched.
+    public func removeAllFiles() throws {
+        try Self.removeIfPresent(applicationSupport.appendingPathComponent("Books", isDirectory: true))
+        try Self.removeIfPresent(coversDirectory)
+    }
+
     /// Book ids become file names, so they must not be able to name another directory.
     static func safeFileName(_ bookId: String) throws -> String {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))

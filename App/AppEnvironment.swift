@@ -25,6 +25,10 @@ struct AppEnvironment: Sendable {
     let opener: BookOpener
     /// The long-press menu's edits and removal (P3.6).
     let editor: BookEditor
+    /// Settings › Storage: sizes and *Remove All Downloads* (P4.4).
+    let storage: LibraryStorage
+    /// *Delete All App Data* (P4.4).
+    let eraser: AppDataEraser
     /// UI tests only (`-UITestLinkedFolder`): an empty folder to link as the iCloud source at launch.
     let uiTestLinkedFolder: URL?
 
@@ -62,6 +66,8 @@ struct AppEnvironment: Sendable {
             remote: { bookSources.remote(for: $0) }
         )
         self.editor = BookEditor(books: repositories.books, files: files)
+        self.storage = LibraryStorage(books: repositories.books, files: files, downloads: downloads)
+        self.eraser = AppDataEraser(database: database, files: files, downloads: downloads, tokenCleanup: tokenCleanup)
         self.uiTestLinkedFolder = uiTestLinkedFolder
     }
 
