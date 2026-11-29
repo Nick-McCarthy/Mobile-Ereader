@@ -129,6 +129,11 @@ Grouped `Form`:
   - Creating and renaming use the Collections tab's name prompt (`ShelfEditing`): names are trimmed, and an empty or duplicate name (ignoring case) is explained instead of saved.
   - `ManageShelvesView` (a large title: the audit reports a long inline title as clipped) lists every collection (in the user's order) or series (by name) with its book count, as one VoiceOver element ("Le Guin, 2 books"). Tapping a row renames it; swiping offers *Delete*, and long-pressing offers *Rename* and *Delete*. Deleting asks first and keeps the books. The toolbar has `+` and, for two or more collections, *Reorder* (the Collections tab's sheet).
   - UI tests: `SettingsLibraryTests` (create, rename, delete, order, and audits of the Library screen and the lists in light and Dark Mode).
+- **As implemented (P4.3):**
+  - Settings › Library starts with an *Author Names* row showing the current choice, which opens `AuthorFormatView` (its own screen, so the Library screen stays within one screen for the audit).
+  - An inline picker (*As Stored* · *First Last* · *Last, First*, checkmarked) and a *Preview* row of two sample authors, one stored each way ("Ursula K. Le Guin" and "Stephenson, Neal"), so *As Stored* visibly differs from the other two. A footnote row says sorting by author always uses the family name.
+  - The choice is `@AppStorage(AuthorDisplayFormat.storageKey)`, the key every view reads, so the library, collections, series, and book details change at once. UI tests reset it at launch.
+  - UI test: `SettingsLibraryTests.testAuthorFormatPreviewsAndAppliesAppWide` (preview, the row's value, and the library and Collections tab labels, plus an audit).
 - **Reading defaults** — default font, size, page colour (reader drawer edits per-session values; these are the starting defaults).
 - **Storage** — space used by downloads, *Remove All Downloads* (its confirmation says how many detached books will also be removed from the library).
 - **About & Privacy** — version, privacy policy link, open-source licences (acknowledgements for Readium and its dependencies, GRDB, ZIPFoundation), *Delete All App Data*.

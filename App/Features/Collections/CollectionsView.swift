@@ -26,7 +26,7 @@ enum CollectionsTabMode: String, CaseIterable, Identifiable {
 /// labelled "#1, #2…". Tapping and long-pressing a book work as in the library. See docs/UI_SPEC.md#collections-tab.
 struct CollectionsView: View {
     @Environment(\.appEnvironment) private var environment
-    @AppStorage("authorDisplayFormat") private var authorFormat = AuthorDisplayFormat.asStored
+    @AppStorage(AuthorDisplayFormat.storageKey) private var authorFormat = AuthorDisplayFormat.asStored
     @AppStorage(CollectionsTabMode.storageKey) private var mode = CollectionsTabMode.collections
     @AppStorage(StoredIDSet.collectionsCollapsedKey) private var collapsedCollections = StoredIDSet()
     @AppStorage(StoredIDSet.seriesCollapsedKey) private var collapsedSeries = StoredIDSet()

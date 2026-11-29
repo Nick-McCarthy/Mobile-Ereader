@@ -1,8 +1,8 @@
 import XCTest
 
-/// Settings › Library (P4.2): *Create Collection…*, *Create Series…*, and the *Manage Collections* / *Manage Series*
-/// lists with rename and delete, plus accessibility audits of the Library screen and the lists in light and Dark
-/// Mode.
+/// Settings › Library: the author name format (P4.3); *Create Collection…*, *Create Series…*, and the *Manage
+/// Collections* / *Manage Series* lists with rename and delete (P4.2); and accessibility audits of the Library
+/// screen and the lists in light and Dark Mode.
 final class SettingsLibraryTests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -70,6 +70,45 @@ final class SettingsLibraryTests: XCTestCase {
         try auditAccessibility(app)
     }
 
+    /// The author name format (P4.3): the preview follows the choice, and so do the library and the Collections tab.
+    @MainActor
+    func testAuthorFormatPreviewsAndAppliesAppWide() throws {
+        let app = launchInSettings()
+        let row = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Author Names"))
+            .firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertTrue(row.label.contains("As Stored"), row.label)
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Author Names"].waitForExistence(timeout: 10))
+        let preview = app.descendants(matching: .any).matching(identifier: "author-format-preview").firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 10))
+        XCTAssertTrue(preview.label.contains("Ursula K. Le Guin"), preview.label)
+        XCTAssertTrue(preview.label.contains("Stephenson, Neal"), preview.label)
+
+        app.collectionViews.buttons["First Last"].tap()
+        XCTAssertTrue(waitForLabel(preview, containing: "Neal Stephenson"), preview.label)
+        XCTAssertTrue(preview.label.contains("Ursula K. Le Guin"), preview.label)
+
+        app.collectionViews.buttons["Last, First"].tap()
+        XCTAssertTrue(waitForLabel(preview, containing: "Le Guin, Ursula K."), preview.label)
+        XCTAssertTrue(preview.label.contains("Stephenson, Neal"), preview.label)
+        XCTAssertTrue(app.collectionViews.buttons["Last, First"].isSelected)
+        try auditAccessibility(app)
+        app.navigationBars["Author Names"].buttons.firstMatch.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertTrue(waitForLabel(row, containing: "Last, First"), row.label)
+
+        app.tabBars.buttons["Library"].tap()
+        let libraryBook = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "The Tombs of Atuan, Le Guin, Ursula K.")).firstMatch
+        XCTAssertTrue(libraryBook.waitForExistence(timeout: 10), "The library doesn't use the new format")
+
+        app.tabBars.buttons["Collections"].tap()
+        let collectionBook = app.descendants(matching: .any).matching(identifier: "library-book")
+            .matching(NSPredicate(format: "label == %@", "The Tombs of Atuan, Le Guin, Ursula K.")).firstMatch
+        XCTAssertTrue(collectionBook.waitForExistence(timeout: 10), "The Collections tab doesn't use the new format")
+    }
+
     @MainActor
     func testDarkModeManageCollectionsPassesAudit() throws {
         XCUIDevice.shared.appearance = .dark
@@ -118,6 +157,16 @@ final class SettingsLibraryTests: XCTestCase {
     @MainActor
     private func row(_ app: XCUIApplication, _ label: String) -> XCUIElement {
         rows(app).matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
+    @MainActor
+    private func waitForLabel(_ element: XCUIElement, containing text: String) -> Bool {
+        let deadline = Date().addingTimeInterval(10)
+        repeat {
+            if element.label.contains(text) { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        } while Date() < deadline
+        return false
     }
 
     @MainActor
