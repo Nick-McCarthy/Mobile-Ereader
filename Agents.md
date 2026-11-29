@@ -26,9 +26,10 @@ Original requirements: [`Concept.md`](Concept.md) — the source of truth if any
 | [`docs/CI_AND_BUILD.md`](docs/CI_AND_BUILD.md) | Touching `project.yml`, GitHub Actions workflows, signing, or release; or wondering how to verify your change. |
 | [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) | Writing any code: style, concurrency, testing, git/branch rules, definition of done. |
 | [`docs/audit-stage-1.md`](docs/audit-stage-1.md) | Auditing P0–P2.4 (security, untrusted input, concurrency, tests, UI, accessibility, compliance): the checks, which skills to use, and the leads. Results are in [`docs/audit-stage-1-findings.md`](docs/audit-stage-1-findings.md); the fixes are tasks `A1.n` in the action plan. |
+| [`docs/audit-stage-2.md`](docs/audit-stage-2.md) | Auditing P2.7–P5.1 (sync, downloads, the library, collections, settings, and the first reader step): the checks, which skills to use, and the leads. Results go in `docs/audit-stage-2-findings.md`; the fixes become tasks `A2.n` in the action plan. |
 
 ## Agent skills (`/skills`)
-Third-party skills (MIT) with general Swift / iOS guidance. Open a skill's `SKILL.md` when your task matches. It tells you which of its `references/` files to load; load only those. **The project's own rules win:** where a skill conflicts with this file or `/docs` (for example, it assumes a newer iOS target, SwiftData, or a local simulator), follow the project. Sources, authors, and pinned commits are in [`skills/README.md`](skills/README.md).
+Third-party skills (MIT; `readium-mobile` is BSD 3-Clause) with general Swift / iOS and Readium guidance. Open a skill's `SKILL.md` when your task matches. It tells you which of its `references/` files to load; load only those. **The project's own rules win:** where a skill conflicts with this file or `/docs` (for example, it assumes a newer iOS target, SwiftData, or a local simulator), follow the project. Sources, authors, and pinned commits are in [`skills/README.md`](skills/README.md).
 
 | Skill | Use it when you are… |
 |---|---|
@@ -38,6 +39,7 @@ Third-party skills (MIT) with general Swift / iOS guidance. Open a skill's `SKIL
 | [`skills/swift-security-expert`](skills/swift-security-expert/SKILL.md) | Touching the Keychain, OAuth token storage, credential lifecycle, CryptoKit, or certificate trust. Read alongside [`SECURITY_AND_APP_STORE.md`](docs/SECURITY_AND_APP_STORE.md). |
 | [`skills/ios-accessibility`](skills/ios-accessibility/SKILL.md) | Making screens and the reader work with VoiceOver, Dynamic Type, Voice Control, Switch Control, or Full Keyboard Access, and testing that they do. |
 | [`skills/background-execution`](skills/background-execution/SKILL.md) | Adding background sync (`BGAppRefreshTask`), finishing work as the app backgrounds, or background `URLSession` downloads. |
+| [`skills/readium-mobile`](skills/readium-mobile/SKILL.md) | Working on the reader with the Readium Swift toolkit: opening publications, `EPUBNavigatorViewController` in SwiftUI, locators, preferences, upgrading Readium. Ignore its Kotlin, OPDS, and LCP parts (out of scope). |
 | [`skills/appstore-review`](skills/appstore-review/SKILL.md) | Preparing a TestFlight or App Store submission: privacy manifest, export compliance, metadata, rejection risks. Run it only when asked. |
 
 ## Ground rules for agents
