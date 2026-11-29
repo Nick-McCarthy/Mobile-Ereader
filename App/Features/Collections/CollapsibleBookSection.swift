@@ -94,6 +94,13 @@ extension CollapsibleBookSection where Actions == EmptyView {
     }
 }
 
+/// "1 book", "2 books": the count beside a collection's or series' name.
+enum BookCount {
+    static func text(_ count: Int) -> String {
+        String(AttributedString(localized: "^[\(count) book](inflect: true)").characters)
+    }
+}
+
 /// A screen the Collections tab pushes: the full grid of a collection's or a series' books.
 enum ShelfRoute: Hashable {
     case collection(BookCollection.ID)
@@ -105,9 +112,7 @@ private struct SectionHeaderButton: View {
     let count: Int
     @Binding var isExpanded: Bool
 
-    private var countText: String {
-        String(AttributedString(localized: "^[\(count) book](inflect: true)").characters)
-    }
+    private var countText: String { BookCount.text(count) }
 
     var body: some View {
         Button {
