@@ -12,10 +12,10 @@ struct SettingsView: View {
             Form {
                 BookSourcesSection(sources: sources)
                 librarySection
+                // No "About" header: with the Library row above, the audit's larger text pushes a header here off
+                // screen. P4.4 replaces this with an About & Privacy screen.
                 Section {
                     InfoRow(label: "Version", value: Self.appVersion)
-                } header: {
-                    Text("About").foregroundStyle(.secondaryText)
                 }
             }
             .navigationTitle("Settings")
