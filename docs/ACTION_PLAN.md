@@ -108,7 +108,8 @@ From [`audit-stage-1-findings.md`](audit-stage-1-findings.md). High before P2.5;
 
 - [x] **P4.1 Collections tab** — accordion of collections, horizontal cover rows, See All grid, rename/delete/reorder; *Collections | Series* switch with series ordering. Layout rationale in [`UI_SPEC.md`](UI_SPEC.md#collections-tab).
   *Status:* done. `CollectionsView` with a *Collections | Series* picker over `CollapsibleBookSection` accordions fed by `observeShelves()` (Persistence), "#n" labels on series books, *See All* grids, swipe to rename or delete, a *Reorder* sheet for collections, and `+` to create either. Details in [`UI_SPEC.md`](UI_SPEC.md#collections-tab) (as implemented, P4.1).
-- [ ] **P4.2 Create collection / series from Settings** + manage lists.
+- [x] **P4.2 Create collection / series from Settings** + manage lists.
+  *Status:* done. Settings › Library has *Create Collection…*, *Create Series…*, and *Manage Collections* / *Manage Series* (`ManageShelvesView`: rename by tap, delete by swipe or long press, `+`, *Reorder*), sharing the Collections tab's prompts. Details in [`UI_SPEC.md`](UI_SPEC.md#settings) (as implemented, P4.2).
 - [ ] **P4.3 Author name format setting** with live preview; applies app-wide immediately.
 - [ ] **P4.4 Storage & privacy settings** — downloads size, Remove All Downloads, Delete All App Data, licences, privacy policy link.
 - [x] **P4.5 Series auto-population** from `calibre:series` / EPUB 3 collection metadata during sync (non-destructive to user assignments).

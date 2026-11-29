@@ -36,22 +36,22 @@ extension XCTestCase {
         return issues
     }
 
-    /// The top of the first book cell or collection header on screen, if any.
+    /// The top of the first book cell, collection header, or manage row on screen, if any.
     @MainActor
     private static func firstRowY(_ app: XCUIApplication) -> CGFloat? {
-        let ids = ["library-book", "collection-header"]
+        let ids = ["library-book", "collection-header", "manage-row"]
         let first = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ids)).firstMatch
         return first.exists ? first.frame.minY : nil
     }
 
-    /// The Dynamic Type check grows the text, which pushes lower book cells and collection rows (headers, *See All*,
-    /// and empty-section messages) off screen, and the lazy grid or list then unloads them, so the audit can't
-    /// measure them and reports "Dynamic Type font sizes are partially unsupported". The first row is the same view
-    /// and is still checked, so only lower rows are skipped. See docs/UI_SPEC.md#all-screens.
+    /// The Dynamic Type check grows the text, which pushes lower rows off screen (book cells; collection headers,
+    /// *See All*, and empty-section messages; Settings' manage rows), and the lazy grid or list then unloads them, so
+    /// the audit can't measure them and reports "Dynamic Type font sizes are partially unsupported". The first row is
+    /// the same view and is still checked, so only lower rows are skipped. See docs/UI_SPEC.md#all-screens.
     @MainActor
     private static func isOffScreenLazyCell(_ issue: XCUIAccessibilityAuditIssue, firstRow: CGFloat?) -> Bool {
         guard issue.auditType == .dynamicType, let firstRow, let element = issue.element,
-            ["library-book", "collection-header", "see-all", "shelf-empty"].contains(element.identifier)
+            ["library-book", "collection-header", "see-all", "shelf-empty", "manage-row"].contains(element.identifier)
         else { return false }
         return element.frame.minY > firstRow + 1
     }
