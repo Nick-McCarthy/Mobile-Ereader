@@ -2,7 +2,7 @@ import LibraryServices
 import Persistence
 import SwiftUI
 
-/// What tapping a book does, handed down from `LibraryView` to the grid, list, and collection rows.
+/// What tapping a book does, handed down by `BookOpeningHost` to the grid, list, and collection rows.
 struct OpenBookAction {
     let handler: @MainActor (Book) -> Void
 
@@ -14,6 +14,42 @@ struct OpenBookAction {
 
 extension EnvironmentValues {
     @Entry var openBook = OpenBookAction { _ in }
+}
+
+/// What tapping and long-pressing a book does, for the Library and Collections tabs: provides `openBook` and the
+/// long-press menu (`BookMenuHost`) to the books inside, shows the opened book in the reader, and explains a tap
+/// that couldn't open one.
+struct BookOpeningHost: ViewModifier {
+    @Environment(\.appEnvironment) private var environment
+    /// The book open in the reader (a placeholder until Phase 5), and the last tap that couldn't open one.
+    @State private var reading: Book?
+    @State private var openFailure: OpenFailure?
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.openBook, OpenBookAction { book in Task { await open(book) } })
+            .fullScreenCover(item: $reading) { book in ReaderPlaceholderView(book: book) }
+            .modifier(BookMenuHost(openFailure: $openFailure))
+            .alert(
+                openFailure?.alertTitle ?? "",
+                isPresented: Binding(get: { openFailure != nil }, set: { if !$0 { openFailure = nil } }),
+                presenting: openFailure
+            ) { _ in
+                Button("OK", role: .cancel) {}
+            } message: { failure in
+                Text(failure.message)
+            }
+    }
+
+    /// Opens the tapped book, downloading it first if needed; a tap on a downloading book cancels it (P3.5).
+    private func open(_ book: Book) async {
+        guard let environment else { return }
+        switch await environment.opener.tap(book.id) {
+        case .open(let opened): reading = opened
+        case .cancelled: break
+        case .failed(let reason): openFailure = OpenFailure(title: book.title, reason: reason)
+        }
+    }
 }
 
 /// A tap that couldn't open its book, for the library's alert.

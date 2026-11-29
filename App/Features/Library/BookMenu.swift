@@ -165,8 +165,9 @@ struct PendingRemoval: Identifiable {
     }
 }
 
-/// Handles the long-press menu for the library: provides `bookMenu` to the books inside, and shows the sheets,
-/// confirmations, and failures its items lead to. A download that fails uses the library's tap alert.
+/// Handles the long-press menu for the Library and Collections tabs: provides `bookMenu` to the books inside, and
+/// shows the sheets, confirmations, and failures its items lead to. A download that fails uses the tap alert of
+/// `BookOpeningHost`.
 struct BookMenuHost: ViewModifier {
     @Binding var openFailure: OpenFailure?
     @Environment(\.appEnvironment) private var environment

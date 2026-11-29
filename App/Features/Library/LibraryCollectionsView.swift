@@ -63,6 +63,9 @@ struct LibraryCollectionsView: View {
 struct StoredIDSet: RawRepresentable, Equatable {
     /// The library's collapsed sections.
     static let libraryCollapsedKey = "libraryCollapsedSections"
+    /// The Collections tab's collapsed collections and series (P4.1).
+    static let collectionsCollapsedKey = "collectionsTabCollapsedCollections"
+    static let seriesCollapsedKey = "collectionsTabCollapsedSeries"
 
     var ids: Set<String>
 

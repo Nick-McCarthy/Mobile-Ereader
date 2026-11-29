@@ -29,14 +29,14 @@ extension XCTestCase {
         return first.exists ? first.frame.minY : nil
     }
 
-    /// The Dynamic Type check grows the text, which pushes lower book cells and collection headers off screen, and
-    /// the lazy grid or list then unloads them, so the audit can't measure them and reports "Dynamic Type font sizes
-    /// are partially unsupported". The first row is the same view and is still checked, so only lower rows are
-    /// skipped. See docs/UI_SPEC.md#all-screens.
+    /// The Dynamic Type check grows the text, which pushes lower book cells and collection rows (headers, *See All*,
+    /// and empty-section messages) off screen, and the lazy grid or list then unloads them, so the audit can't
+    /// measure them and reports "Dynamic Type font sizes are partially unsupported". The first row is the same view
+    /// and is still checked, so only lower rows are skipped. See docs/UI_SPEC.md#all-screens.
     @MainActor
     private static func isOffScreenLazyCell(_ issue: XCUIAccessibilityAuditIssue, firstRow: CGFloat?) -> Bool {
         guard issue.auditType == .dynamicType, let firstRow, let element = issue.element,
-            ["library-book", "collection-header"].contains(element.identifier)
+            ["library-book", "collection-header", "see-all", "shelf-empty"].contains(element.identifier)
         else { return false }
         return element.frame.minY > firstRow + 1
     }
