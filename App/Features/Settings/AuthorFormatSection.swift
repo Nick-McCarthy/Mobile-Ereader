@@ -24,7 +24,8 @@ struct AuthorFormatView: View {
 
 /// The *Author Names* choice: *As Stored*, *First Last*, or *Last, First*, with a preview of two
 /// sample authors, one written each way, so *As Stored* visibly differs. Every view reads the same `@AppStorage`
-/// key, so the change shows everywhere immediately. Sorting by author always uses the family name.
+/// key, so the change shows everywhere immediately. Sorting by author always uses the family name. No explanatory
+/// footnote: a row below the preview is pushed off screen by the audit's larger text.
 /// See docs/EPUB_METADATA.md#author-name-normalisation.
 struct AuthorFormatSection: View {
     @AppStorage(AuthorDisplayFormat.storageKey) private var format = AuthorDisplayFormat.asStored
@@ -50,10 +51,6 @@ struct AuthorFormatSection: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("author-format-preview")
-            // A footnote row rather than a section footer, which the audit reports as not fully scaling.
-            Text("How authors appear across the app. Sorting by author always uses the family name.")
-                .font(.footnote)
-                .foregroundStyle(.secondaryText)
         } header: {
             Text("Author Names").foregroundStyle(.secondaryText)
         }
