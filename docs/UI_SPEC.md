@@ -61,7 +61,7 @@ App root: `TabView` — **Library** · **Collections** · **Settings**.
     - Tapping a book that is downloading cancels the download.
     - A downloaded copy that changed in its source (`isDownloadStale`) is downloaded again first, but opens as it is if that fails, so it still reads offline.
     - Opening sets `lastOpenedAt`, which moves the book to the front of Recently Viewed.
-  - The reader is `ReaderPlaceholderView` (a full-screen cover with the title and a *Close* button, an `xmark` icon) until P5.1.
+  - The reader (`ReaderView`, a full-screen cover) opens the book with Readium; see [`READER.md`](READER.md#as-implemented-p51). Until P5.2's chrome it has only a *Close* button (an `xmark` icon).
   - A failed tap shows an alert named for `BookOpenError`: *You're Offline* (URL errors such as no connection or timeout), *Link the Folder Again*, *Book Not Found* (missing from the source), *Book Changed* (size mismatch: sync and retry), *Can't Download* (no adapter for the source in this version), *Book File Missing* (a local or detached book whose file is gone), *Download Failed*.
   - VoiceOver: each book has the button trait and a hint: "Opens the book.", "Downloads and opens the book.", or "Cancels the download."
   - Tests: `BookOpenerTests` (open, download then open, tap again cancels, failures, missing local file, stale copy online and offline, error mapping). UI test `LibraryOpenTests`: opening the seeded downloaded book (which has a stand-in file), Recently Viewed order after it, and the alert for a book with no file.

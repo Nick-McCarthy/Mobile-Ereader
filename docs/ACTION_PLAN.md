@@ -97,7 +97,7 @@ From [`audit-stage-1-findings.md`](audit-stage-1-findings.md). High before P2.5;
 - [x] **P3.4 Collections view mode** — grouped accordion inside the library (shares component with P4.1).
   *Status:* done. *Collections* in the *View* menu groups the library's results by collection in collapsible sections (`CollapsibleBookSection`, reused by P4.1), then *Not in a Collection*. Details in [`UI_SPEC.md`](UI_SPEC.md#library) (as implemented, P3.4).
 - [x] **P3.5 Tap behaviour** — open if downloaded, otherwise download then open.
-  *Status:* done. `BookOpener` (LibraryServices) opens, downloads then opens, or cancels a running download, and explains failures (offline, re-link, missing, changed). The reader is a placeholder until P5.1. Details in [`UI_SPEC.md`](UI_SPEC.md#library) (as implemented, P3.5).
+  *Status:* done. `BookOpener` (LibraryServices) opens, downloads then opens, or cancels a running download, and explains failures (offline, re-link, missing, changed). Details in [`UI_SPEC.md`](UI_SPEC.md#library) (as implemented, P3.5).
 - [x] **P3.6 Long-press menu** — Edit Details sheet (incl. author stored format & custom cover), Add to Collection, Add to Series, Download/Remove Download, Remove from Library.
   *Status:* done. `.contextMenu` on every book with the five items, the Edit Details / Add to Collection / Add to Series sheets, and `BookEditor` (LibraryServices) for edits, covers, revert, and removal. *Remove from Library* is only offered for local imports and detached books (open question 3). Details in [`UI_SPEC.md`](UI_SPEC.md#library) (as implemented, P3.6).
 - [x] **P3.7 Empty states & accessibility pass** (Dynamic Type, VoiceOver, dark mode).
@@ -121,7 +121,8 @@ From [`audit-stage-1-findings.md`](audit-stage-1-findings.md). High before P2.5;
 
 Spec: [`READER.md`](READER.md).
 
-- [ ] **P5.1 Readium integration** — open publication from local file, present `EPUBNavigatorViewController` in SwiftUI, restore/save locator, update `lastOpenedAt`. Graceful DRM / corrupt-file errors.
+- [x] **P5.1 Readium integration** — open publication from local file, present `EPUBNavigatorViewController` in SwiftUI, restore/save locator, update `lastOpenedAt`. Graceful DRM / corrupt-file errors.
+  *Status:* done. `ReaderView` checks the file (`EPUBReadability`, EPUBMetadata: DRM licences, encrypted content, damage), opens it with `AssetRetriever` + `PublicationOpener(parser: EPUBParser())`, and hosts `EPUBNavigatorViewController` in `ReaderContainerView`. `ReadingPositionSaver` (LibraryServices) restores the saved `Locator` and saves each new one after ~1 s, and at once on close or backgrounding. `BookOpener` already sets `lastOpenedAt`. Web links open in Safari View Controller only. Details in [`READER.md`](READER.md#as-implemented-p51).
 - [ ] **P5.2 Chrome & gestures** — tap toggles chrome; horizontal drag only turns pages (never toggles chrome); back button returns to library.
   *Done when:* XCUITest verifies tap shows chrome and swipe does not.
 - [ ] **P5.3 "Aa" drawer — Font tab** — font family (incl. bundled fonts), size, line/letter/word/paragraph spacing.

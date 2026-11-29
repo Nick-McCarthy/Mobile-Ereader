@@ -31,13 +31,16 @@ struct AppEnvironment: Sendable {
     let eraser: AppDataEraser
     /// UI tests only (`-UITestLinkedFolder`): an empty folder to link as the iCloud source at launch.
     let uiTestLinkedFolder: URL?
+    /// UI tests only (`-UITestCorruptBook`): the downloaded seed book's file is text, not an EPUB.
+    let uiTestCorruptBook: Bool
 
     init(
         database: AppDatabase,
         files: BookFileStore,
         usesKeychain: Bool = true,
         uiTestSeedBooks: [Book] = [],
-        uiTestLinkedFolder: URL? = nil
+        uiTestLinkedFolder: URL? = nil,
+        uiTestCorruptBook: Bool = false
     ) {
         self.repositories = DatabaseRepositories(database: database)
         self.files = files
@@ -69,6 +72,7 @@ struct AppEnvironment: Sendable {
         self.storage = LibraryStorage(books: repositories.books, files: files, downloads: downloads)
         self.eraser = AppDataEraser(database: database, files: files, downloads: downloads, tokenCleanup: tokenCleanup)
         self.uiTestLinkedFolder = uiTestLinkedFolder
+        self.uiTestCorruptBook = uiTestCorruptBook
     }
 
     /// One-off work at launch: removes Keychain tokens left by an earlier install (finding F-A1), removes
@@ -79,14 +83,14 @@ struct AppEnvironment: Sendable {
         _ = try? await detachedBookCheck.run()
         for book in uiTestSeedBooks {
             try? await repositories.books.save(book)
-            // A stand-in file, so the downloaded book opens; the reader placeholder doesn't read it.
+            // A small real EPUB, so the downloaded book opens in the reader; or text, to test a damaged file.
             if let path = book.localFilePath {
                 let url = files.url(forBookPath: path)
                 try? FileManager.default.createDirectory(
                     at: url.deletingLastPathComponent(),
                     withIntermediateDirectories: true
                 )
-                try? Data("UI test".utf8).write(to: url)
+                try? (uiTestCorruptBook ? Data("UI test".utf8) : UITestBook.epub).write(to: url)
             }
         }
         if !uiTestSeedBooks.isEmpty {
@@ -114,7 +118,7 @@ struct AppEnvironment: Sendable {
         try? await collections.addBook("uitest-book", toCollection: favourites.id)
     }
 
-    /// A downloaded book part-read (with a stand-in file), a placeholder book not downloaded, one whose download
+    /// A downloaded book part-read (with a small EPUB file), a placeholder book not downloaded, one whose download
     /// failed, and one missing from its folder. Remote books have no source, so they count as detached; that doesn't
     /// change how they show, and tapping one says its file is missing.
     private static var uiTestBooks: [Book] {
@@ -180,7 +184,8 @@ struct AppEnvironment: Sendable {
                 files: files,
                 usesKeychain: false,
                 uiTestSeedBooks: seed,
-                uiTestLinkedFolder: folder
+                uiTestLinkedFolder: folder,
+                uiTestCorruptBook: arguments.contains("-UITestCorruptBook")
             )
         }
         return AppEnvironment(database: try AppDatabase.onDisk(at: AppDatabase.defaultURL()), files: try .standard())

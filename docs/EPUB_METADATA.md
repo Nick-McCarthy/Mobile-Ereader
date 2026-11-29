@@ -51,6 +51,7 @@ Local files (imports, already-downloaded books, and iCloud/Files items) are pars
 - Cover candidates are tried in the priority order above. A candidate that is missing, over the limits, or not decodable is skipped and the next one is tried. The thumbnail is made with ImageIO (decodes at the reduced size); saving it to `Caches/Covers/<bookId>.jpg` is the caller's job (P1.5 / sync).
 - Entry lookups fall back to a case-insensitive match, because some books' links don't match the archive's capitalisation.
 - Failures throw `EPUBMetadataError` (`unreadableArchive`, `tooManyEntries`, `missingEntry`, `entryTooLarge`, `malformedXML`, `missingPackageDocument`). A missing cover is not an error.
+- `EPUBReadability.check(fileAt:limits:)` tells the reader whether a downloaded book can be opened: `.readable`, `.drmProtected` (LCP licence, Adobe `rights.xml`, or an `encryption.xml` cipher other than font obfuscation), or `.unreadable` (not a ZIP, no package document). See [`READER.md`](READER.md#as-implemented-p51).
 - Tests build synthetic EPUBs in code (`Tests/EPUBMetadataTests/EPUBFixture.swift`), so no real books are committed.
 
 ## Security of untrusted archives

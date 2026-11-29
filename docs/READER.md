@@ -2,6 +2,15 @@
 
 Engine: **Readium Swift Toolkit** (`ReadiumShared`, `ReadiumStreamer`, `ReadiumNavigator`, `ReadiumAdapterGCDWebServer` only if required by the chosen version). Open the file with `AssetRetriever` + `PublicationOpener`, present `EPUBNavigatorViewController` wrapped in a `UIViewControllerRepresentable` (`ReaderContainerView`). Pin the exact Readium version in `Package.resolved`; read its migration guide before bumping.
 
+## As implemented (P5.1)
+- **Opening** (`ReaderView`, `ReaderModel` in `App/Features/Reader`): the book's local file is checked first with `EPUBReadability.check(fileAt:)` (EPUBMetadata, within `EPUBLimits`), then opened with `AssetRetriever(httpClient: DefaultHTTPClient(configuration: .ephemeral))` and `PublicationOpener(parser: EPUBParser())`, with no content protections. Readium 3.11 needs no HTTP server, so `ReadiumAdapterGCDWebServer` isn't linked; the HTTP client is required by the API but never used for a `file:` URL.
+- **DRM and damaged files:** `EPUBReadability` reports DRM when the archive has `META-INF/license.lcpl` (LCP), `META-INF/rights.xml` (Adobe ADEPT), or an `encryption.xml` using any algorithm other than font obfuscation (`http://www.idpf.org/2008/embedding`, `http://ns.adobe.com/pdf/enc#RC`). A file that isn't a ZIP, has no package document, or that Readium can't open is *unreadable*; a restricted publication is also treated as DRM. The reader then shows *Protected Book* ("… is DRM-protected and can't be opened."), *Can't Open Book*, or *Book File Missing* with a *Close* button.
+- **Position:** `ReadingPositionSaver` (LibraryServices, an actor) reads the saved `Locator` JSON as the initial location (an unreadable one starts at the beginning). `ReaderNavigatorDelegate` (the `EPUBNavigatorDelegate`) hands each `locationDidChange` to it in order; it saves the last one after the reader rests ~1 s, writing `reading_position` and `book.progression` (`totalProgression`) together, and flushes at once on *Close* and when the app leaves the foreground.
+- **`lastOpenedAt`** is set by `BookOpener` when the tap opens the book (P3.5).
+- **External links:** `presentExternalURL` opens only `http`/`https` URLs, in `SFSafariViewController`; other schemes are ignored.
+- **Chrome:** none yet (P5.2). A navigation bar with an always-visible *Close* (`xmark`) button stands in for the top bar.
+- **Tests:** `EPUBReadabilityTests`, `ReadingPositionSaverTests`, and `LibraryOpenTests` (UI): the seeded downloaded book is a tiny original EPUB (`App/UITestBook.swift`) whose first chapter must appear; `-UITestCorruptBook` writes text instead, which must show *Can't Open Book*.
+
 ## Gesture rules (concept requirement)
 - **Tap** anywhere in the content → toggle the reader chrome (top bar + bottom bar). Implement via `VisualNavigatorDelegate.navigator(_:didTapAt:)`; do **not** install Readium's edge-tap-to-turn behaviour (`DirectionalNavigationAdapter`) for taps, so every tap only toggles chrome.
   - Exception: taps on links inside the book follow the link (Readium handles this before the tap callback) and don't toggle chrome.
