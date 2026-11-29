@@ -49,3 +49,31 @@ public struct LibrarySection: Equatable, Identifiable, Sendable {
         return sections
     }
 }
+
+/// A collection and its books, for the Collections tab (P4.1, docs/UI_SPEC.md#collections-tab).
+public struct CollectionShelf: Equatable, Identifiable, Sendable {
+    public var collection: BookCollection
+    /// By title, placeholder titles last.
+    public var books: [Book]
+
+    public var id: BookCollection.ID { collection.id }
+
+    public init(collection: BookCollection, books: [Book]) {
+        self.collection = collection
+        self.books = books
+    }
+}
+
+/// A series and its books in series order, for the Collections tab's *Series* view (P4.1).
+public struct SeriesShelf: Equatable, Identifiable, Sendable {
+    public var series: Series
+    /// Numbered books first in order, then unnumbered ones by title.
+    public var entries: [SeriesEntry]
+
+    public var id: Series.ID { series.id }
+
+    public init(series: Series, entries: [SeriesEntry]) {
+        self.series = series
+        self.entries = entries
+    }
+}

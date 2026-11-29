@@ -25,9 +25,6 @@ struct LibraryView: View {
     @State private var searchQuery = ""
     /// Whether the whole library is empty, from the last unfiltered results; kept while a search is active.
     @State private var libraryIsEmpty = true
-    /// The book open in the reader (a placeholder until Phase 5), and the last tap that couldn't open one.
-    @State private var reading: Book?
-    @State private var openFailure: OpenFailure?
 
     var body: some View {
         NavigationStack {
@@ -93,18 +90,7 @@ struct LibraryView: View {
                 Text("“\(duplicate.title)” is already in your library. Replace it, or keep both?")
             }
             .navigationTitle("Library")
-            .environment(\.openBook, OpenBookAction { book in Task { await open(book) } })
-            .fullScreenCover(item: $reading) { book in ReaderPlaceholderView(book: book) }
-            .modifier(BookMenuHost(openFailure: $openFailure))
-            .alert(
-                openFailure?.alertTitle ?? "",
-                isPresented: Binding(get: { openFailure != nil }, set: { if !$0 { openFailure = nil } }),
-                presenting: openFailure
-            ) { _ in
-                Button("OK", role: .cancel) {}
-            } message: { failure in
-                Text(failure.message)
-            }
+            .modifier(BookOpeningHost())
             .toolbar {
                 ToolbarItemGroup(placement: .topBarLeading) {
                     LibraryViewModeMenu(mode: $viewMode)
@@ -161,16 +147,6 @@ struct LibraryView: View {
 extension LibraryView {
     fileprivate var query: LibraryQuery {
         LibraryQuery(sort: sort, reversed: sortReversed, searchText: searchQuery)
-    }
-
-    /// Opens the tapped book, downloading it first if needed; a tap on a downloading book cancels it (P3.5).
-    fileprivate func open(_ book: Book) async {
-        guard let environment else { return }
-        switch await environment.opener.tap(book.id) {
-        case .open(let opened): reading = opened
-        case .cancelled: break
-        case .failed(let reason): openFailure = OpenFailure(title: book.title, reason: reason)
-        }
     }
 
     /// Passes the typed text to the query once typing pauses for 150 ms; clearing the field applies at once.

@@ -204,6 +204,26 @@ public struct DatabaseCollectionRepository: CollectionRepository {
         }
     }
 
+    public func observeShelves() -> AsyncThrowingStream<[CollectionShelf], any Error> {
+        database.observe { db in
+            let collections = try BookCollection.fetchAll(db, sql: "SELECT * FROM collection ORDER BY sortOrder, name")
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT b.*, cb.collectionId AS shelfCollectionId
+                    FROM book b JOIN collection_book cb ON cb.bookId = b.id
+                    ORDER BY b.titleIsPlaceholder, b.titleSort
+                    """
+            )
+            var books: [BookCollection.ID: [Book]] = [:]
+            for row in rows {
+                let collectionId: String = row["shelfCollectionId"]
+                books[collectionId, default: []].append(try Book(row: row))
+            }
+            return collections.map { CollectionShelf(collection: $0, books: books[$0.id] ?? []) }
+        }
+    }
+
     public func collections(containing bookId: Book.ID) async throws -> [BookCollection] {
         try await database.writer.read { db in
             try BookCollection.fetchAll(
@@ -296,6 +316,28 @@ public struct DatabaseSeriesRepository: SeriesRepository {
                 arguments: [id]
             )
             return try rows.map { row in SeriesEntry(book: try Book(row: row), position: row["seriesPosition"]) }
+        }
+    }
+
+    public func observeShelves() -> AsyncThrowingStream<[SeriesShelf], any Error> {
+        database.observe { db in
+            let series = try Series.fetchAll(db, sql: "SELECT * FROM series ORDER BY name")
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT b.*, sb.seriesId AS shelfSeriesId, sb.position AS seriesPosition
+                    FROM book b JOIN series_book sb ON sb.bookId = b.id
+                    ORDER BY sb.position IS NULL, sb.position, b.titleSort
+                    """
+            )
+            var entries: [Series.ID: [SeriesEntry]] = [:]
+            for row in rows {
+                let seriesId: String = row["shelfSeriesId"]
+                entries[seriesId, default: []].append(
+                    SeriesEntry(book: try Book(row: row), position: row["seriesPosition"])
+                )
+            }
+            return series.map { SeriesShelf(series: $0, entries: entries[$0.id] ?? []) }
         }
     }
 

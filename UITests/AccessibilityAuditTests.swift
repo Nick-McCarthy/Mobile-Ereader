@@ -80,6 +80,11 @@ final class AccessibilityAuditTests: XCTestCase {
 
         app.tabBars.buttons["Collections"].tap()
         XCTAssertTrue(app.staticTexts["No Collections"].waitForExistence(timeout: 10))
+        // Audited once the tab's transition has finished: mid-fade, its button's contrast is measured too low.
+        let newCollection = app.buttons["New Collection"].firstMatch
+        XCTAssertTrue(newCollection.waitForExistence(timeout: 5))
+        let settled = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: newCollection)
+        wait(for: [settled], timeout: 5)
         try auditAccessibility(app)
 
         app.tabBars.buttons["Settings"].tap()
@@ -91,6 +96,8 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     private func useDarkMode() {
         XCUIDevice.shared.appearance = .dark
+        // Lets the switch finish before the app launches, so the first screen isn't audited mid-change.
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
         addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = .light }
     }
 

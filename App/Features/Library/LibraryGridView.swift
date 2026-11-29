@@ -5,9 +5,12 @@ import SwiftUI
 
 /// The library's grid: covers in adaptive columns of about 110 pt, title and author
 /// under each (wrapped, not truncated: the audit flags a line limit as clipping at large Dynamic Type sizes), and
-/// a download badge on the cover. See docs/UI_SPEC.md#library.
+/// a download badge on the cover. The Collections tab's *See All* uses it too, with series numbers as labels.
+/// See docs/UI_SPEC.md#library.
 struct LibraryGridView: View {
     let books: [Book]
+    /// Shown above a book's title and read after it, such as "#2" in a series.
+    var labels: [Book.ID: String] = [:]
     let downloadProgress: [Book.ID: Double]
     let authorFormat: AuthorDisplayFormat
     let files: BookFileStore?
@@ -22,6 +25,7 @@ struct LibraryGridView: View {
                 ForEach(books) { book in
                     LibraryGridCell(
                         book: book,
+                        label: labels[book.id],
                         status: book.fileStatus(downloadProgress: downloadProgress[book.id]),
                         authorFormat: authorFormat,
                         files: files
@@ -35,6 +39,7 @@ struct LibraryGridView: View {
 
 private struct LibraryGridCell: View {
     let book: Book
+    let label: String?
     let status: BookFileStatus
     let authorFormat: AuthorDisplayFormat
     let files: BookFileStore?
@@ -49,7 +54,7 @@ private struct LibraryGridCell: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibility.label)
+        .accessibilityLabel(label.map { "\(accessibility.label), \($0)" } ?? accessibility.label)
         .accessibilityValue(accessibility.value)
         .accessibilityHint(accessibility.hint)
         .accessibilityAddTraits(.isButton)
@@ -64,6 +69,11 @@ private struct LibraryGridCell: View {
                 .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
             // Full height, so a grid row never squeezes the text when the type grows.
             Group {
+                if let label {
+                    Text(label)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondaryText)
+                }
                 Text(book.title)
                     .font(.subheadline.weight(.medium))
                 Text(AuthorNameFormatter.string(for: book.authorName, in: authorFormat))

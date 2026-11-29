@@ -128,6 +128,9 @@ public protocol CollectionRepository: Sendable {
     func observeBooks(inCollection id: BookCollection.ID) -> AsyncThrowingStream<[Book], any Error>
     /// Every collection in the user's order with the ids of its books, for the library's collections view (P3.4).
     func observeMemberships() -> AsyncThrowingStream<CollectionMemberships, any Error>
+    /// Every collection in the user's order with its books by title, empty ones included, for the Collections tab
+    /// (P4.1).
+    func observeShelves() -> AsyncThrowingStream<[CollectionShelf], any Error>
     func collections(containing bookId: Book.ID) async throws -> [BookCollection]
     /// Creates a collection at the end of the list. Throws `RepositoryError` for empty or duplicate names.
     func createCollection(named name: String) async throws -> BookCollection
@@ -145,6 +148,8 @@ public protocol SeriesRepository: Sendable {
     func observeSeries() -> AsyncThrowingStream<[Series], any Error>
     /// Books in the series, numbered ones first in order, then unnumbered ones by title.
     func observeEntries(inSeries id: Series.ID) -> AsyncThrowingStream<[SeriesEntry], any Error>
+    /// Every series by name with its books in series order, empty ones included, for the Collections tab (P4.1).
+    func observeShelves() -> AsyncThrowingStream<[SeriesShelf], any Error>
     func series(containing bookId: Book.ID) async throws -> (series: Series, position: Double?)?
     /// Throws `RepositoryError` for empty or duplicate names.
     func createSeries(named name: String) async throws -> Series

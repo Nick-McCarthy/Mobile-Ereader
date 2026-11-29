@@ -82,7 +82,18 @@ struct AppEnvironment: Sendable {
                 try? Data("UI test".utf8).write(to: url)
             }
         }
-        if !uiTestSeedBooks.isEmpty { await seedUITestCollections() }
+        if !uiTestSeedBooks.isEmpty {
+            await seedUITestCollections()
+            await seedUITestSeries()
+        }
+    }
+
+    /// "Earthsea" holds Tombs as #2, and "Empty Series" nothing.
+    private func seedUITestSeries() async {
+        let series = repositories.series
+        guard let earthsea = try? await series.createSeries(named: "Earthsea") else { return }
+        try? await series.setSeries(earthsea.id, position: 2, forBook: "uitest-book")
+        _ = try? await series.createSeries(named: "Empty Series")
     }
 
     /// "Le Guin" holds both Le Guin books and "Favourites" one of them; the other two books are in none.
@@ -143,6 +154,9 @@ struct AppEnvironment: Sendable {
                 LibrarySortMenu.sortKey,
                 LibrarySortMenu.reversedKey,
                 StoredIDSet.libraryCollapsedKey,
+                StoredIDSet.collectionsCollapsedKey,
+                StoredIDSet.seriesCollapsedKey,
+                CollectionsTabMode.storageKey,
             ]
             for key in keys {
                 UserDefaults.standard.removeObject(forKey: key)

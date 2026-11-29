@@ -83,4 +83,49 @@ struct CollectionMembershipsTests {
         let afterDelete = try #require(try await iterator.next())
         #expect(afterDelete.bookIds == [first.id: ["b"]])
     }
+
+    @Test("Collection shelves list every collection in order, empty ones too, with books by title")
+    func collectionShelves() async throws {
+        for (id, title) in [("a", "Zebra"), ("b", "Apple")] {
+            try await repositories.books.save(Book(id: id, sourceKind: .local, title: title, authorRaw: "Someone"))
+        }
+        let second = try await repositories.collections.createCollection(named: "Second")
+        let first = try await repositories.collections.createCollection(named: "First")
+        try await repositories.collections.reorderCollections([first.id, second.id])
+        try await repositories.collections.addBook("a", toCollection: first.id)
+        try await repositories.collections.addBook("b", toCollection: first.id)
+
+        var iterator = repositories.collections.observeShelves().makeAsyncIterator()
+        let initial = try #require(try await iterator.next())
+        #expect(initial.map(\.collection.name) == ["First", "Second"])
+        #expect(initial.map { $0.books.map(\.id) } == [["b", "a"], []])
+
+        try await repositories.collections.renameCollection(id: second.id, to: "Later")
+        let renamed = try #require(try await iterator.next())
+        #expect(renamed.map(\.collection.name) == ["First", "Later"])
+
+        try await repositories.collections.deleteCollection(id: first.id)
+        let afterDelete = try #require(try await iterator.next())
+        #expect(afterDelete.map(\.collection.name) == ["Later"])
+        #expect(try await repositories.books.book(id: "a") != nil, "Deleting a collection kept its books")
+    }
+
+    @Test("Series shelves list every series by name with numbered books in order, then unnumbered ones")
+    func seriesShelves() async throws {
+        for (id, title) in [("one", "One"), ("two", "Two"), ("extra", "Extra")] {
+            try await repositories.books.save(Book(id: id, sourceKind: .local, title: title, authorRaw: "Someone"))
+        }
+        let earthsea = try await repositories.series.createSeries(named: "Earthsea")
+        _ = try await repositories.series.createSeries(named: "Dune")
+        try await repositories.series.setSeries(earthsea.id, position: nil, forBook: "extra")
+        try await repositories.series.setSeries(earthsea.id, position: 2, forBook: "two")
+        try await repositories.series.setSeries(earthsea.id, position: 1, forBook: "one")
+
+        var iterator = repositories.series.observeShelves().makeAsyncIterator()
+        let shelves = try #require(try await iterator.next())
+        #expect(shelves.map(\.series.name) == ["Dune", "Earthsea"])
+        #expect(shelves[0].entries.isEmpty)
+        #expect(shelves[1].entries.map(\.book.id) == ["one", "two", "extra"])
+        #expect(shelves[1].entries.map(\.position) == [1, 2, nil])
+    }
 }
