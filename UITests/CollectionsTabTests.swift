@@ -12,7 +12,8 @@ final class CollectionsTabTests: XCTestCase {
         let app = launchOnCollectionsTab()
         let leGuin = header(app, "Le Guin, 2 books")
         XCTAssertTrue(leGuin.waitForExistence(timeout: 10), "No Le Guin section")
-        XCTAssertEqual(headers(app).allElementsBoundByIndex.map(\.label), ["Le Guin, 2 books", "Favourites, 1 book"])
+        let order = ["Le Guin, 2 books", "Favourites, 1 book"]
+        XCTAssertEqual(headers(app).allElementsBoundByIndex.map(\.label), order)
         XCTAssertTrue(waitForBookCount(app, 3))
         try auditAccessibility(app)
 
@@ -83,7 +84,8 @@ final class CollectionsTabTests: XCTestCase {
 
         let earthsea = header(app, "Earthsea, 1 book")
         XCTAssertTrue(earthsea.waitForExistence(timeout: 10), "No Earthsea section")
-        XCTAssertEqual(headers(app).allElementsBoundByIndex.map(\.label), ["Earthsea, 1 book", "Empty Series, 0 books"])
+        let order = ["Earthsea, 1 book", "Empty Series, 0 books"]
+        XCTAssertEqual(headers(app).allElementsBoundByIndex.map(\.label), order)
         XCTAssertTrue(book(app, "The Tombs of Atuan, Ursula K. Le Guin, #2").exists, "Tombs isn't labelled #2")
         try auditAccessibility(app)
     }
