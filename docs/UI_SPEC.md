@@ -125,10 +125,10 @@ Grouped `Form`:
   - *Create Series…* → name prompt.
   - *Manage Collections* / *Manage Series* → lists with rename/delete.
 - **As implemented (P4.2):**
-  - A *Library* section (between Book Sources and About) with text-only *Create Collection…* and *Create Series…* buttons and *Manage Collections* / *Manage Series* links. The author name format row comes with P4.3.
+  - A *Library* row (between Book Sources and About) opens its own screen, `LibrarySettingsView`, with text-only *Create Collection…* and *Create Series…* buttons and *Manage Collections* / *Manage Series* links; the author name format row joins it in P4.3. A screen of its own rather than a section, like the system Settings app, so the top level fits on one screen: the accessibility audit can't check rows pushed off screen or lying under the translucent tab bar, and a first CI run with the section inline failed for both. Later Settings groups (Storage, About & Privacy) should follow the same pattern.
   - Creating and renaming use the Collections tab's name prompt (`ShelfEditing`): names are trimmed, and an empty or duplicate name (ignoring case) is explained instead of saved.
-  - `ManageShelvesView` lists every collection (in the user's order) or series (by name) with its book count, as one VoiceOver element ("Le Guin, 2 books"). Tapping a row renames it; swiping offers *Delete*, and long-pressing offers *Rename* and *Delete*. Deleting asks first and keeps the books. The toolbar has `+` and, for two or more collections, *Reorder* (the Collections tab's sheet).
-  - UI tests: `SettingsLibraryTests` (create, rename, delete, order, and audits in light and Dark Mode).
+  - `ManageShelvesView` (a large title: the audit reports a long inline title as clipped) lists every collection (in the user's order) or series (by name) with its book count, as one VoiceOver element ("Le Guin, 2 books"). Tapping a row renames it; swiping offers *Delete*, and long-pressing offers *Rename* and *Delete*. Deleting asks first and keeps the books. The toolbar has `+` and, for two or more collections, *Reorder* (the Collections tab's sheet).
+  - UI tests: `SettingsLibraryTests` (create, rename, delete, order, and audits of the Library screen and the lists in light and Dark Mode).
 - **Reading defaults** — default font, size, page colour (reader drawer edits per-session values; these are the starting defaults).
 - **Storage** — space used by downloads, *Remove All Downloads* (its confirmation says how many detached books will also be removed from the library).
 - **About & Privacy** — version, privacy policy link, open-source licences (acknowledgements for Readium and its dependencies, GRDB, ZIPFoundation), *Delete All App Data*.

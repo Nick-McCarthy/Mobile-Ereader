@@ -43,8 +43,8 @@ struct ManageShelvesView: View {
                 }
             }
         }
+        // The default large title: the audit reports an inline title this long as clipped at large sizes.
         .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .sheet(isPresented: $reordering) {
             ReorderCollectionsSheet(collections: collections.map(\.collection))

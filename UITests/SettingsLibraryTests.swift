@@ -1,7 +1,8 @@
 import XCTest
 
 /// Settings › Library (P4.2): *Create Collection…*, *Create Series…*, and the *Manage Collections* / *Manage Series*
-/// lists with rename and delete, plus accessibility audits of the lists in light and Dark Mode.
+/// lists with rename and delete, plus accessibility audits of the Library screen and the lists in light and Dark
+/// Mode.
 final class SettingsLibraryTests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -10,6 +11,7 @@ final class SettingsLibraryTests: XCTestCase {
     @MainActor
     func testCreateRenameAndDeleteCollection() throws {
         let app = launchInSettings()
+        try auditAccessibility(app)
         tapSettingsButton(app, "Create Collection…")
         let field = app.alerts.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -89,13 +91,16 @@ final class SettingsLibraryTests: XCTestCase {
         XCTAssertTrue(tab.waitForExistence(timeout: 15))
         tab.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+        tapSettingsButton(app, "Library")
+        XCTAssertTrue(app.navigationBars["Library"].waitForExistence(timeout: 10))
         return app
     }
 
-    /// Scrolls the Settings form until the button is on screen, then taps it.
+    /// Scrolls the form until the button is on screen, then taps it.
     @MainActor
     private func tapSettingsButton(_ app: XCUIApplication, _ label: String) {
-        let button = app.buttons[label].firstMatch
+        // In the form: the tab bar has a "Library" button too.
+        let button = app.collectionViews.buttons[label].firstMatch
         var swipes = 0
         while !(button.exists && button.isHittable), swipes < 5 {
             app.swipeUp()

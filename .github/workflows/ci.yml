@@ -27,7 +27,7 @@ jobs:
   build-and-test:
     name: Build and test
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 55
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -103,7 +103,7 @@ jobs:
       - name: Build and run UI tests on the simulator
         # A stuck test fails after its allowance instead of hanging the job; the step timeout is a backstop
         # that still leaves time for the always() steps to upload the result bundle.
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: |
           set -o pipefail
           xcodebuild test \
