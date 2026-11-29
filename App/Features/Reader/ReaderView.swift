@@ -8,6 +8,7 @@ import ReadiumStreamer
 import SafariServices
 import SwiftUI
 import UIKit
+import WebKit
 
 /// The reader (action plan P5.1, docs/READER.md): opens the downloaded book with Readium at its saved location,
 /// saves the location as the reader moves, and explains a book it can't open. Chrome and drawers come in P5.2–P5.7;
@@ -72,11 +73,13 @@ enum ReaderFailure: Error, Equatable {
     case drmProtected
     case unreadable
     case fileMissing
+    /// The content blocker that keeps the book offline couldn't be set up, so the book isn't shown.
+    case readerUnavailable
 
     var title: LocalizedStringKey {
         switch self {
         case .drmProtected: "Protected Book"
-        case .unreadable: "Can't Open Book"
+        case .unreadable, .readerUnavailable: "Can't Open Book"
         case .fileMissing: "Book File Missing"
         }
     }
@@ -84,7 +87,7 @@ enum ReaderFailure: Error, Equatable {
     var systemImage: String {
         switch self {
         case .drmProtected: "lock"
-        case .unreadable, .fileMissing: "exclamationmark.triangle"
+        case .unreadable, .fileMissing, .readerUnavailable: "exclamationmark.triangle"
         }
     }
 
@@ -96,6 +99,8 @@ enum ReaderFailure: Error, Equatable {
             String(localized: "“\(title)” is damaged or isn't an EPUB, so it can't be opened.")
         case .fileMissing:
             String(localized: "The file for “\(title)” is no longer on this iPhone.")
+        case .readerUnavailable:
+            String(localized: "The reader couldn't start. Close it and try again.")
         }
     }
 }
@@ -136,6 +141,13 @@ final class ReaderModel {
             state = .failed(failure)
         case .success(let publication):
             let initialLocation = Self.locator(fromJSON: await delegate.saver.savedLocatorJSON())
+            // The block must be ready before the navigator makes its first web view (A2.1).
+            do {
+                delegate.contentBlocker = try await BookContentBlocker.ruleList()
+            } catch {
+                state = .failed(.readerUnavailable)
+                return
+            }
             do {
                 let navigator = try EPUBNavigatorViewController(
                     publication: publication,
@@ -183,8 +195,8 @@ final class ReaderModel {
     }
 }
 
-/// Receives the navigator's callbacks: saves each new location (debounced by `ReadingPositionSaver`), and opens
-/// web links from the book in Safari View Controller.
+/// Receives the navigator's callbacks: keeps each web view offline (`BookContentBlocker`), saves each new location
+/// (debounced by `ReadingPositionSaver`), and opens web links from the book in Safari View Controller.
 @MainActor
 final class ReaderNavigatorDelegate: NSObject, EPUBNavigatorDelegate {
     let saver: ReadingPositionSaver
@@ -192,10 +204,20 @@ final class ReaderNavigatorDelegate: NSObject, EPUBNavigatorDelegate {
     private var progression: Double
     /// The latest hand-off to the saver: each waits for the one before, so saves stay in order.
     private var lastUpdate: Task<Void, Never>?
+    /// Added to every web view the navigator creates. Set before the navigator is.
+    var contentBlocker: WKContentRuleList?
 
     init(saver: ReadingPositionSaver, progression: Double) {
         self.saver = saver
         self.progression = progression
+    }
+
+    /// Called for each spread's web view as Readium creates it, before anything the page references can load.
+    func navigator(
+        _ navigator: EPUBNavigatorViewController,
+        setupUserScripts userContentController: WKUserContentController
+    ) {
+        if let contentBlocker { userContentController.add(contentBlocker) }
     }
 
     func navigator(_ navigator: any Navigator, locationDidChange locator: Locator) {

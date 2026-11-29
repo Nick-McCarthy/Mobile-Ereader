@@ -31,8 +31,9 @@ struct AppEnvironment: Sendable {
     let eraser: AppDataEraser
     /// UI tests only (`-UITestLinkedFolder`): an empty folder to link as the iCloud source at launch.
     let uiTestLinkedFolder: URL?
-    /// UI tests only (`-UITestCorruptBook`): the downloaded seed book's file is text, not an EPUB.
-    let uiTestCorruptBook: Bool
+    /// UI tests only: the downloaded seed book's file. A small EPUB; text with `-UITestCorruptBook`; a book that
+    /// tries to reach the network with `-UITestRemoteLoadingBook`.
+    let uiTestBookFile: Data
 
     init(
         database: AppDatabase,
@@ -40,7 +41,7 @@ struct AppEnvironment: Sendable {
         usesKeychain: Bool = true,
         uiTestSeedBooks: [Book] = [],
         uiTestLinkedFolder: URL? = nil,
-        uiTestCorruptBook: Bool = false
+        uiTestBookFile: Data = UITestBook.epub
     ) {
         self.repositories = DatabaseRepositories(database: database)
         self.files = files
@@ -72,7 +73,7 @@ struct AppEnvironment: Sendable {
         self.storage = LibraryStorage(books: repositories.books, files: files, downloads: downloads)
         self.eraser = AppDataEraser(database: database, files: files, downloads: downloads, tokenCleanup: tokenCleanup)
         self.uiTestLinkedFolder = uiTestLinkedFolder
-        self.uiTestCorruptBook = uiTestCorruptBook
+        self.uiTestBookFile = uiTestBookFile
     }
 
     /// One-off work at launch: removes Keychain tokens left by an earlier install (finding F-A1), removes
@@ -83,14 +84,14 @@ struct AppEnvironment: Sendable {
         _ = try? await detachedBookCheck.run()
         for book in uiTestSeedBooks {
             try? await repositories.books.save(book)
-            // A small real EPUB, so the downloaded book opens in the reader; or text, to test a damaged file.
+            // A small real EPUB, so the downloaded book opens in the reader (or a test's variant of it).
             if let path = book.localFilePath {
                 let url = files.url(forBookPath: path)
                 try? FileManager.default.createDirectory(
                     at: url.deletingLastPathComponent(),
                     withIntermediateDirectories: true
                 )
-                try? (uiTestCorruptBook ? Data("UI test".utf8) : UITestBook.epub).write(to: url)
+                try? uiTestBookFile.write(to: url)
             }
         }
         if !uiTestSeedBooks.isEmpty {
@@ -148,6 +149,12 @@ struct AppEnvironment: Sendable {
         return [tombs, placeholder, failed, missing]
     }
 
+    private static func seedBookFile(for arguments: [String]) -> Data {
+        if arguments.contains("-UITestCorruptBook") { return Data("UI test".utf8) }
+        if arguments.contains("-UITestRemoteLoadingBook") { return UITestBook.remoteLoadingEPUB }
+        return UITestBook.epub
+    }
+
     /// The on-device database and folders. UI tests (`-UITestMode`) get an empty in-memory library instead,
     /// so runs don't depend on each other.
     static func live(arguments: [String] = ProcessInfo.processInfo.arguments) throws -> AppEnvironment {
@@ -185,7 +192,7 @@ struct AppEnvironment: Sendable {
                 usesKeychain: false,
                 uiTestSeedBooks: seed,
                 uiTestLinkedFolder: folder,
-                uiTestCorruptBook: arguments.contains("-UITestCorruptBook")
+                uiTestBookFile: seedBookFile(for: arguments)
             )
         }
         return AppEnvironment(database: try AppDatabase.onDisk(at: AppDatabase.defaultURL()), files: try .standard())
