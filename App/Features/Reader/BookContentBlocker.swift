@@ -12,9 +12,14 @@ enum BookContentBlocker {
 
     /// Blocks web, socket, FTP, and file URLs, for every resource type: images, scripts, styles, fonts, `fetch`
     /// and XHR, frames, media, and the page itself (a script or `<meta>` refresh moving it to a web page).
+    /// One rule per scheme: WebKit's `url-filter` patterns don't support alternation (`|`).
     static let rules = """
-        [{"trigger": {"url-filter": "^(https?|wss?|ftp|file):", "url-filter-is-case-sensitive": false},
-          "action": {"type": "block"}}]
+        [
+          {"trigger": {"url-filter": "^https?:", "url-filter-is-case-sensitive": false}, "action": {"type": "block"}},
+          {"trigger": {"url-filter": "^wss?:", "url-filter-is-case-sensitive": false}, "action": {"type": "block"}},
+          {"trigger": {"url-filter": "^ftp:", "url-filter-is-case-sensitive": false}, "action": {"type": "block"}},
+          {"trigger": {"url-filter": "^file:", "url-filter-is-case-sensitive": false}, "action": {"type": "block"}}
+        ]
         """
 
     /// The compiled rule list. Throws if WebKit can't compile it; the reader then refuses to open the book
