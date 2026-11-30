@@ -10,9 +10,10 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// The reader (action plan P5.1, docs/READER.md): opens the downloaded book with Readium at its saved location,
-/// saves the location as the reader moves, and explains a book it can't open. Chrome and drawers come in P5.2–P5.7;
-/// until then a Close button is always shown.
+/// The reader (action plan P5.1–P5.2, docs/READER.md): opens the downloaded book with Readium at its saved
+/// location, saves the location as the reader moves, and explains a book it can't open. A tap shows or hides the
+/// chrome (the top bar with *Library*, and the bottom bar with the progress); a page turn only turns the page, and
+/// hides the chrome if it's showing. Drawers come in P5.3–P5.7.
 struct ReaderView: View {
     let book: Book
     @Environment(\.appEnvironment) private var environment
@@ -25,12 +26,21 @@ struct ReaderView: View {
             content
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        // An icon: text in the navigation bar doesn't grow with Dynamic Type, which the audit flags.
-                        Button("Close", systemImage: "xmark") { Task { await close() } }
+                        // Icons: text in the navigation bar doesn't grow with Dynamic Type, which the audit flags.
+                        if isReading {
+                            Button("Library", systemImage: "chevron.backward") { Task { await close() } }
+                        } else {
+                            Button("Close", systemImage: "xmark") { Task { await close() } }
+                        }
                     }
                 }
+                .navigationTitle(isReading ? book.title : "")
                 .navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(.visible, for: .navigationBar)
+                .toolbar(chromeVisible ? .visible : .hidden, for: .navigationBar)
         }
+        .statusBarHidden(!chromeVisible)
+        .animation(.easeInOut(duration: 0.2), value: chromeVisible)
         // A full-screen cover doesn't always take the tab view's tint.
         .tint(.accessibleAccent)
         .task {
@@ -40,8 +50,23 @@ struct ReaderView: View {
             await model.load()
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { Task { await model?.flush() } }
+            guard phase != .active, let model else { return }
+            // The app may be suspended right after this, so ask for time to finish the save (audit F2-C2).
+            let assertion = BackgroundTaskAssertion(name: "Save reading position")
+            Task {
+                await model.flush()
+                assertion.end()
+            }
         }
+    }
+
+    private var isReading: Bool {
+        if case .ready = model?.state { true } else { false }
+    }
+
+    /// The chrome shows while the book opens or can't be read, so *Close* is always there.
+    private var chromeVisible: Bool {
+        !isReading || model?.chromeVisible == true
     }
 
     @ViewBuilder private var content: some View {
@@ -49,9 +74,19 @@ struct ReaderView: View {
         case .loading:
             ProgressView("Opening…")
         case .ready(let navigator):
+            // Under the bars rather than beside them, so showing or hiding them never re-lays out the book.
             ReaderContainerView(navigator: navigator)
-                .ignoresSafeArea(edges: .bottom)
+                .ignoresSafeArea()
                 .accessibilityIdentifier("reader-content")
+                .accessibilityAction(named: chromeVisible ? "Hide Controls" : "Show Controls") {
+                    model?.toggleChrome()
+                }
+                .overlay(alignment: .bottom) {
+                    if chromeVisible, let model {
+                        ReaderBottomBar(progression: model.progression)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
         case .failed(let failure):
             ContentUnavailableView {
                 Label(failure.title, systemImage: failure.systemImage)
@@ -65,6 +100,43 @@ struct ReaderView: View {
     private func close() async {
         await model?.flush()
         dismiss()
+    }
+}
+
+/// The bottom bar: how far through the book the reader is. The draggable slider comes with P5.7.
+struct ReaderBottomBar: View {
+    let progression: Double
+
+    var body: some View {
+        let percent = progression.formatted(.percent.precision(.fractionLength(0)))
+        Text(percent)
+            .font(.footnote)
+            .monospacedDigit()
+            .foregroundStyle(.secondaryText)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background(.bar)
+            .accessibilityLabel(Text("\(percent) read"))
+            .accessibilityIdentifier("reader-progress")
+    }
+}
+
+/// Asks iOS for time to finish work as the app leaves the foreground, and gives it back when the work is done or
+/// the time runs out.
+@MainActor
+final class BackgroundTaskAssertion {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init(name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+            MainActor.assumeIsolated { self?.end() }
+        }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }
 
@@ -115,15 +187,34 @@ final class ReaderModel {
     }
 
     private(set) var state = State.loading
+    /// The top and bottom bars. Shown when the book opens, so the way back is visible.
+    private(set) var chromeVisible = true
+    /// How far through the book (0…1), for the bottom bar.
+    private(set) var progression: Double
     let book: Book
     private let files: BookFileStore
     private let delegate: ReaderNavigatorDelegate
+    /// Arrow and space keys turn pages; taps never do, so every tap only toggles the chrome.
+    private var keyboard: DirectionalNavigationAdapter?
 
     init(book: Book, environment: AppEnvironment) {
         self.book = book
         self.files = environment.files
+        self.progression = book.progression
         let saver = ReadingPositionSaver(bookId: book.id, positions: environment.repositories.readingPositions)
         self.delegate = ReaderNavigatorDelegate(saver: saver, progression: book.progression)
+    }
+
+    /// A tap in the book. It can come from the book's own script (audit F2-A2), which is harmless: it only shows
+    /// or hides the bars.
+    func toggleChrome() {
+        chromeVisible.toggle()
+    }
+
+    /// The reader moved to another page, by a swipe, a key, or a link. The bars hide if they're showing.
+    private func pageTurned(progression: Double) {
+        self.progression = progression
+        chromeVisible = false
     }
 
     func load() async {
@@ -154,6 +245,14 @@ final class ReaderModel {
                     initialLocation: initialLocation
                 )
                 navigator.delegate = delegate
+                delegate.onTap = { [weak self] in self?.toggleChrome() }
+                delegate.onPageTurn = { [weak self] progression in self?.pageTurned(progression: progression) }
+                let keyboard = DirectionalNavigationAdapter(
+                    pointerPolicy: .init(types: []),
+                    keyboardPolicy: .init(handleArrowKeys: true, handleSpaceKey: true)
+                )
+                keyboard.bind(to: navigator)
+                self.keyboard = keyboard
                 state = .ready(navigator)
             } catch {
                 state = .failed(publication.isRestricted ? .drmProtected : .unreadable)
@@ -206,6 +305,12 @@ final class ReaderNavigatorDelegate: NSObject, EPUBNavigatorDelegate {
     private var lastUpdate: Task<Void, Never>?
     /// Added to every web view the navigator creates. Set before the navigator is.
     var contentBlocker: WKContentRuleList?
+    /// A tap in the book's content that wasn't on a link.
+    var onTap: (() -> Void)?
+    /// The location moved to another page (not the location reported as the book opens), with the progression.
+    var onPageTurn: ((Double) -> Void)?
+    /// The last location reported, to tell a page turn from the same page reported again.
+    private var lastLocation: (href: String, progression: Double?)?
 
     init(saver: ReadingPositionSaver, progression: Double) {
         self.saver = saver
@@ -221,8 +326,13 @@ final class ReaderNavigatorDelegate: NSObject, EPUBNavigatorDelegate {
     }
 
     func navigator(_ navigator: any Navigator, locationDidChange locator: Locator) {
-        guard let json = try? locator.jsonString() else { return }
         if let total = locator.locations.totalProgression { progression = total }
+        let location = (href: locator.href.string, progression: locator.locations.progression)
+        if let last = lastLocation, last.href != location.href || last.progression != location.progression {
+            onPageTurn?(progression)
+        }
+        lastLocation = location
+        guard let json = try? locator.jsonString() else { return }
         let progression = progression
         let saver = saver
         let previous = lastUpdate
@@ -235,6 +345,11 @@ final class ReaderNavigatorDelegate: NSObject, EPUBNavigatorDelegate {
     func flush() async {
         await lastUpdate?.value
         await saver.flush()
+    }
+
+    /// Readium hands taps on links to the link callbacks instead, so a link doesn't toggle the chrome.
+    func navigator(_ navigator: any VisualNavigator, didTapAt point: CGPoint) {
+        onTap?()
     }
 
     func navigator(_ navigator: any Navigator, presentError error: NavigatorError) {
