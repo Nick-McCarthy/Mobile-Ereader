@@ -41,7 +41,7 @@ struct AppEnvironment: Sendable {
         usesKeychain: Bool = true,
         uiTestSeedBooks: [Book] = [],
         uiTestLinkedFolder: URL? = nil,
-        uiTestBookFile: Data = UITestBook.epub
+        uiTestBookFile: Data = Data()
     ) {
         self.repositories = DatabaseRepositories(database: database)
         self.files = files
@@ -125,82 +125,93 @@ struct AppEnvironment: Sendable {
         try? await collections.addBook("uitest-book", toCollection: favourites.id)
     }
 
-    /// A downloaded book part-read (with a small EPUB file), a placeholder book not downloaded, one whose download
-    /// failed, and one missing from its folder. Remote books have no source, so they count as detached; that doesn't
-    /// change how they show, and tapping one says its file is missing.
-    private static var uiTestBooks: [Book] {
-        var tombs = Book(
-            id: "uitest-book",
-            sourceKind: .local,
-            title: "The Tombs of Atuan",
-            authorRaw: "Ursula K. Le Guin"
-        )
-        tombs.downloadState = .downloaded
-        tombs.localFilePath = "Books/local/uitest-book.epub"
-        tombs.progression = 0.42
-        tombs.publicationDate = "1971"
-        tombs.publicationDateSort = 1971_0000
-        var placeholder = Book(id: "uitest-placeholder", sourceKind: .iCloud, title: nil, authorRaw: nil)
-        placeholder.downloadState = .notDownloaded
-        var failed = Book(
-            id: "uitest-failed",
-            sourceKind: .iCloud,
-            title: "The Left Hand of Darkness",
-            authorRaw: "Le Guin, Ursula K."
-        )
-        failed.downloadState = .failed
-        var missing = Book(id: "uitest-missing", sourceKind: .iCloud, title: "Anathem", authorRaw: "Neal Stephenson")
-        missing.downloadState = .notDownloaded
-        missing.isMissingFromSource = true
-        return [tombs, placeholder, failed, missing]
-    }
+    #if DEBUG
+        /// A downloaded book part-read (with a small EPUB file), a placeholder book not downloaded, one whose download
+        /// failed, and one missing from its folder. Remote books have no source, so they count as detached; that
+        /// doesn't change how they show, and tapping one says its file is missing.
+        private static var uiTestBooks: [Book] {
+            var tombs = Book(
+                id: "uitest-book",
+                sourceKind: .local,
+                title: "The Tombs of Atuan",
+                authorRaw: "Ursula K. Le Guin"
+            )
+            tombs.downloadState = .downloaded
+            tombs.localFilePath = "Books/local/uitest-book.epub"
+            tombs.progression = 0.42
+            tombs.publicationDate = "1971"
+            tombs.publicationDateSort = 1971_0000
+            var placeholder = Book(id: "uitest-placeholder", sourceKind: .iCloud, title: nil, authorRaw: nil)
+            placeholder.downloadState = .notDownloaded
+            var failed = Book(
+                id: "uitest-failed",
+                sourceKind: .iCloud,
+                title: "The Left Hand of Darkness",
+                authorRaw: "Le Guin, Ursula K."
+            )
+            failed.downloadState = .failed
+            var missing = Book(
+                id: "uitest-missing",
+                sourceKind: .iCloud,
+                title: "Anathem",
+                authorRaw: "Neal Stephenson"
+            )
+            missing.downloadState = .notDownloaded
+            missing.isMissingFromSource = true
+            return [tombs, placeholder, failed, missing]
+        }
 
-    private static func seedBookFile(for arguments: [String]) -> Data {
-        if arguments.contains("-UITestCorruptBook") { return Data("UI test".utf8) }
-        if arguments.contains("-UITestRemoteLoadingBook") { return UITestBook.remoteLoadingEPUB }
-        return UITestBook.epub
-    }
+        private static func seedBookFile(for arguments: [String]) -> Data {
+            if arguments.contains("-UITestCorruptBook") { return Data("UI test".utf8) }
+            if arguments.contains("-UITestRemoteLoadingBook") { return UITestBook.remoteLoadingEPUB }
+            return UITestBook.epub
+        }
+    #endif
 
     /// The on-device database and folders. UI tests (`-UITestMode`) get an empty in-memory library instead,
     /// so runs don't depend on each other.
+    /// UI-test mode exists only in Debug builds (the UI tests build Debug), so a release build ships neither it nor
+    /// the test books (A2.6, F2-G1).
     static func live(arguments: [String] = ProcessInfo.processInfo.arguments) throws -> AppEnvironment {
-        if arguments.contains("-UITestMode") {
-            let root = FileManager.default.temporaryDirectory
-                .appendingPathComponent("UITest-\(UUID().uuidString)", isDirectory: true)
-            let files = BookFileStore(
-                applicationSupport: root.appendingPathComponent("Support", isDirectory: true),
-                caches: root.appendingPathComponent("Caches", isDirectory: true)
-            )
-            let seed = arguments.contains("-UITestSeedBooks") ? uiTestBooks : []
-            // Each run starts in the default view mode and sort, whatever an earlier test chose.
-            let keys = [
-                LibraryViewMode.storageKey,
-                LibrarySortMenu.sortKey,
-                LibrarySortMenu.reversedKey,
-                StoredIDSet.libraryCollapsedKey,
-                StoredIDSet.collectionsCollapsedKey,
-                StoredIDSet.seriesCollapsedKey,
-                CollectionsTabMode.storageKey,
-                AuthorDisplayFormat.storageKey,
-            ]
-            for key in keys {
-                UserDefaults.standard.removeObject(forKey: key)
+        #if DEBUG
+            if arguments.contains("-UITestMode") {
+                let root = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("UITest-\(UUID().uuidString)", isDirectory: true)
+                let files = BookFileStore(
+                    applicationSupport: root.appendingPathComponent("Support", isDirectory: true),
+                    caches: root.appendingPathComponent("Caches", isDirectory: true)
+                )
+                let seed = arguments.contains("-UITestSeedBooks") ? uiTestBooks : []
+                // Each run starts in the default view mode and sort, whatever an earlier test chose.
+                let keys = [
+                    LibraryViewMode.storageKey,
+                    LibrarySortMenu.sortKey,
+                    LibrarySortMenu.reversedKey,
+                    StoredIDSet.libraryCollapsedKey,
+                    StoredIDSet.collectionsCollapsedKey,
+                    StoredIDSet.seriesCollapsedKey,
+                    CollectionsTabMode.storageKey,
+                    AuthorDisplayFormat.storageKey,
+                ]
+                for key in keys {
+                    UserDefaults.standard.removeObject(forKey: key)
+                }
+                var folder: URL?
+                if arguments.contains("-UITestLinkedFolder") {
+                    let books = root.appendingPathComponent("UITest Books", isDirectory: true)
+                    try FileManager.default.createDirectory(at: books, withIntermediateDirectories: true)
+                    folder = books
+                }
+                return AppEnvironment(
+                    database: try AppDatabase.inMemory(),
+                    files: files,
+                    usesKeychain: false,
+                    uiTestSeedBooks: seed,
+                    uiTestLinkedFolder: folder,
+                    uiTestBookFile: seedBookFile(for: arguments)
+                )
             }
-            var folder: URL?
-            if arguments.contains("-UITestLinkedFolder") {
-                let books = root.appendingPathComponent("UITest Books", isDirectory: true)
-                try FileManager.default.createDirectory(at: books, withIntermediateDirectories: true)
-                folder = books
-            }
-            return AppEnvironment(
-                database: try AppDatabase.inMemory(),
-                files: files,
-                usesKeychain: false,
-                uiTestSeedBooks: seed,
-                uiTestLinkedFolder: folder,
-                uiTestBookFile: seedBookFile(for: arguments)
-            )
-        }
+        #endif
         return AppEnvironment(database: try AppDatabase.onDisk(at: AppDatabase.defaultURL()), files: try .standard())
     }
 }
