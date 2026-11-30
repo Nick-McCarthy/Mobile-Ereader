@@ -17,18 +17,26 @@ struct ContentsEntry: Identifiable, Equatable {
     let hasChildren: Bool
     /// The spine item it opens, if it's in the spine.
     let readingOrderIndex: Int?
+    /// It opens its spine item at the top (its link has no `#fragment`), as a chapter does; a section doesn't.
+    let opensWholeItem: Bool
 
     /// A table of contents beyond this is cut short: no real book has one, and a hostile one shouldn't stall the
     /// reader.
     static let maxEntries = 5_000
     static let maxTitleLength = 200
+    /// Counting a table's levels stops here; Readium has already parsed it, so this only bounds the time.
+    private static let maxCounted = 1_000_000
 
-    /// Flattens the table in reading order, without recursion (a hostile book could nest it very deep).
-    static func flatten(_ links: [ReadiumShared.Link], readingOrder: [ReadiumShared.Link]) -> [ContentsEntry] {
+    /// Flattens the table in reading order, without recursion (a hostile book could nest it very deep). A table
+    /// over `maxEntries` loses its deepest levels first, so the end of the book is still listed (P5.8).
+    static func flatten(_ links: [ReadiumShared.Link], spine: SpineIndex) -> [ContentsEntry] {
+        let deepest = deepestLevelThatFits(links)
         var entries: [ContentsEntry] = []
         var stack: [(link: ReadiumShared.Link, depth: Int, parent: Int?)] = links.reversed().map { ($0, 0, nil) }
         while let next = stack.popLast(), entries.count < maxEntries {
             let id = entries.count
+            let url = next.link.url()
+            let showsChildren = next.depth < deepest && !next.link.children.isEmpty
             entries.append(
                 ContentsEntry(
                     id: id,
@@ -37,23 +45,56 @@ struct ContentsEntry: Identifiable, Equatable {
                     link: next.link,
                     depth: next.depth,
                     parent: next.parent,
-                    hasChildren: !next.link.children.isEmpty,
-                    readingOrderIndex: readingOrder.firstIndexWithHREF(next.link.url())
+                    hasChildren: showsChildren,
+                    readingOrderIndex: spine.index(of: url),
+                    opensWholeItem: url.removingFragment().string == url.string
                 )
             )
-            stack.append(contentsOf: next.link.children.reversed().map { ($0, next.depth + 1, id) })
+            if showsChildren {
+                stack.append(contentsOf: next.link.children.reversed().map { ($0, next.depth + 1, id) })
+            }
         }
         return entries
     }
 
-    /// The entry for a spine item: the first entry for the latest spine item at or before it, so a part of the
-    /// book that isn't in the table belongs to the chapter before it.
+    /// The deepest level (0 is the top) that fits in `maxEntries` with every level above it.
+    static func deepestLevelThatFits(_ links: [ReadiumShared.Link]) -> Int {
+        var perLevel: [Int] = []
+        var stack: [(link: ReadiumShared.Link, depth: Int)] = links.map { ($0, 0) }
+        var counted = 0
+        while let next = stack.popLast(), counted < maxCounted {
+            counted += 1
+            if next.depth == perLevel.count { perLevel.append(0) }
+            perLevel[next.depth] += 1
+            stack.append(contentsOf: next.link.children.map { ($0, next.depth + 1) })
+        }
+        var total = 0
+        for (depth, count) in perLevel.enumerated() {
+            total += count
+            if total > maxEntries { return max(depth - 1, 0) }
+        }
+        return Int.max
+    }
+
+    /// The entry for a spine item: the latest spine item at or before it, so a part of the book that isn't in the
+    /// table belongs to the chapter before it. Of that item's entries, the deepest that opens it at the top (a
+    /// chapter rather than the part it starts), or else the first.
     static func current(in entries: [ContentsEntry], readingOrderIndex: Int?) -> ID? {
         guard let readingOrderIndex else { return nil }
-        var best: (id: Int, index: Int)?
+        var best: ContentsEntry?
         for entry in entries {
             guard let index = entry.readingOrderIndex, index <= readingOrderIndex else { continue }
-            if index > (best?.index ?? -1) { best = (entry.id, index) }
+            guard let current = best, let currentIndex = current.readingOrderIndex else {
+                best = entry
+                continue
+            }
+            if index != currentIndex {
+                if index > currentIndex { best = entry }
+            } else if entry.opensWholeItem
+                && (!current.opensWholeItem || entry.depth > current.depth)
+            {
+                best = entry
+            }
         }
         return best?.id
     }
@@ -66,6 +107,27 @@ struct ContentsEntry: Identifiable, Equatable {
             parent = entries[current].parent
         }
         return result
+    }
+}
+
+/// Finds a book's spine item by its address, as Readium's `firstIndexWithHREF` does (the address as given, or
+/// without its query and fragment), but from a dictionary made once: a long book's table of contents would
+/// otherwise compare every entry with every spine item.
+struct SpineIndex: Sendable {
+    private let indices: [String: Int]
+
+    init(_ readingOrder: [ReadiumShared.Link]) {
+        var indices: [String: Int] = [:]
+        for (index, link) in readingOrder.enumerated() {
+            let key = link.url().normalized.string
+            if indices[key] == nil { indices[key] = index }
+        }
+        self.indices = indices
+    }
+
+    func index(of href: some URLConvertible) -> Int? {
+        let url = href.anyURL.normalized
+        return indices[url.string] ?? indices[url.removingQuery().removingFragment().string]
     }
 }
 
@@ -289,6 +351,8 @@ struct ReaderProgressBar: View {
                     dragValue = nil
                 }
             }
+            // A right-to-left book starts at the right, as its pages do.
+            .environment(\.layoutDirection, model.readsRightToLeft ? .rightToLeft : .leftToRight)
             .disabled(!model.canJump)
             .accessibilityValue(accessibilityValue(value))
             // VoiceOver's swipe up or down moves 5% at once, straight away.

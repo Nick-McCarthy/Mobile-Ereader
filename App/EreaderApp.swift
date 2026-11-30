@@ -33,6 +33,14 @@ struct EreaderApp: App {
                         Task { await importController.importBooks([url]) }
                     }
                     .task { await environment.prepareAtLaunch() }
+                    #if DEBUG
+                        // The reader leak check (P5.8): how many readers are still alive.
+                        .overlay(alignment: .top) {
+                            if ProcessInfo.processInfo.arguments.contains("-UITestLeakCheck") {
+                                ReaderLifetimesLabel()
+                            }
+                        }
+                    #endif
             } else {
                 ContentUnavailableView(
                     "Can't Open Library",

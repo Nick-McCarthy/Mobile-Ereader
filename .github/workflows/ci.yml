@@ -24,10 +24,29 @@ env:
   SIMULATOR: "platform=iOS Simulator,name=iPhone 17,OS=26.2"
 
 jobs:
+  # The UI tests run in two parallel jobs (P5.8): "reader" runs the reader's test classes, and "app" everything
+  # else, plus the checks that only need to run once (lint, source compliance, package tests, Package.resolved).
+  # A new UI-test class runs in "app" unless it's added to the reader list below.
   build-and-test:
-    name: Build and test
+    name: Build and test (${{ matrix.shard }})
     runs-on: macos-15
     timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: app
+            tests: >-
+              -skip-testing:EreaderUITests/LibraryOpenTests
+              -skip-testing:EreaderUITests/ReaderSettingsTests
+              -skip-testing:EreaderUITests/ReaderToolsTests
+              -skip-testing:EreaderUITests/ReaderQATests
+          - shard: reader
+            tests: >-
+              -only-testing:EreaderUITests/LibraryOpenTests
+              -only-testing:EreaderUITests/ReaderSettingsTests
+              -only-testing:EreaderUITests/ReaderToolsTests
+              -only-testing:EreaderUITests/ReaderQATests
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,9 +60,11 @@ jobs:
         run: brew install xcodegen
 
       - name: Lint (swift-format)
+        if: matrix.shard == 'app'
         run: xcrun swift-format lint --strict --recursive --parallel App UITests Packages
 
       - name: Compliance checks (source)
+        if: matrix.shard == 'app'
         run: scripts/check-compliance.sh
 
       - name: Cache Swift packages
@@ -58,6 +79,7 @@ jobs:
       # Pinning: Packages/EreaderKit/Package.resolved pins the whole graph, app included. Xcode reads and writes the
       # local package's file for this project. When it's committed, builds may only use those exact versions.
       - name: Package tests
+        if: matrix.shard == 'app'
         run: |
           ARGS=()
           if git ls-files --error-unmatch Packages/EreaderKit/Package.resolved > /dev/null 2>&1; then
@@ -93,7 +115,7 @@ jobs:
           cp Packages/EreaderKit/Package.resolved build/resolved/Package.resolved
 
       - name: Upload resolved package versions
-        if: always()
+        if: always() && matrix.shard == 'app'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-resolved
@@ -102,8 +124,8 @@ jobs:
 
       - name: Build and run UI tests on the simulator
         # A stuck test fails after its allowance instead of hanging the job; the step timeout is a backstop
-        # that still leaves time for the always() steps to upload the result bundle. The step has taken 15-27 min
-        # (A2.5); 45 leaves room for the reader UI tests. Keep the job limit about 30 min above it.
+        # that still leaves time for the always() steps to upload the result bundle. Before the split (P5.8) the
+        # whole suite's step took 36 min; each shard should take about 25. Keep the job limit about 30 min above it.
         timeout-minutes: 45
         run: |
           set -o pipefail
@@ -117,6 +139,7 @@ jobs:
             -resultBundlePath build/Ereader.xcresult \
             -derivedDataPath build/DerivedData \
             -clonedSourcePackagesDirPath build/SourcePackages \
+            ${{ matrix.tests }} \
             $PKG_FLAGS \
             CODE_SIGNING_ALLOWED=NO \
             | xcbeautify --renderer github-actions
@@ -142,7 +165,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.shard }}
           path: build/screenshots
           if-no-files-found: ignore
 
@@ -150,11 +173,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results
+          name: test-results-${{ matrix.shard }}
           path: build/Ereader.xcresult
           if-no-files-found: ignore
 
       - name: Require committed Package.resolved
+        if: matrix.shard == 'app'
         run: |
           missing=0
           for f in Packages/EreaderKit/Package.resolved; do

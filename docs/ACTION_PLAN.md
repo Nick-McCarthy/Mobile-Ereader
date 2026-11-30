@@ -144,7 +144,8 @@ Spec: [`READER.md`](READER.md).
 - [x] **P5.6 Chapter navigation drawer** — nested TOC with current-chapter highlight.
 - [x] **P5.7 Progress bar** — draggable slider with percentage and chapter preview; navigates on release.
   *Status (P5.4a–P5.7):* done, in one change. See [`READER.md`](READER.md#as-implemented-p54ap57).
-- [ ] **P5.8 Reader QA** — test with EPUB 2, EPUB 3, fixed-layout, RTL, image-heavy and very long books; memory leak check.
+- [x] **P5.8 Reader QA** — test with EPUB 2, EPUB 3, fixed-layout, RTL, image-heavy and very long books; memory leak check.
+  *Status:* done. Generated QA books and `ReaderQATests`; fixes for very long contents, the current chapter inside a part, and the right-to-left slider; a debug-build leak check; the UI tests split into two parallel CI jobs. See [`READER.md`](READER.md#as-implemented-p58).
 
 ## Phase 6 — Hardening & release
 

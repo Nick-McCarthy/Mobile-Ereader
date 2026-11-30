@@ -249,8 +249,11 @@ final class ReaderModel {
     private let bookmarkStore: any BookmarkRepository
     private var bookmarkObservation: Task<Void, Never>?
     /// The book's spine and positions, read once as it opens, for the contents and the progress slider (P5.7).
-    private var readingOrder: [ReadiumShared.Link] = []
+    private var spine = SpineIndex([])
     private var positions: [Locator] = []
+    /// The book reads right to left (its spine's `page-progression-direction`, or its language), so the progress
+    /// slider runs that way too, as the pages do (P5.8).
+    private(set) var readsRightToLeft = false
     /// A jump from the progress slider keeps the bars showing until then, so the reader sees where they landed.
     private var keepChromeUntil: Date?
     private let delegate: ReaderNavigatorDelegate
@@ -266,6 +269,9 @@ final class ReaderModel {
         self.progression = book.progression
         let saver = ReadingPositionSaver(bookId: book.id, positions: environment.repositories.readingPositions)
         self.delegate = ReaderNavigatorDelegate(saver: saver, progression: book.progression)
+        #if DEBUG
+            ReaderLifetimes.track(self, as: .model)
+        #endif
     }
 
     /// A tap in the book. It can come from the book's own script (audit F2-A2), which is harmless: it only shows
@@ -295,7 +301,7 @@ final class ReaderModel {
     }
 
     private func readingOrderIndex(of locator: Locator) -> Int? {
-        readingOrder.firstIndexWithHREF(locator.href)
+        spine.index(of: locator.href)
     }
 
     /// Stops watching the bookmarks, as the reader closes.
@@ -433,7 +439,7 @@ final class ReaderModel {
         case .success(let opened):
             let publication = opened.publication
             contents = opened.contents
-            readingOrder = opened.readingOrder
+            spine = opened.spine
             positions = opened.positions
             let initialLocation = Self.locator(fromJSON: await delegate.saver.savedLocatorJSON())
             // The block must be ready before the navigator makes its first web view (A2.1).
@@ -451,6 +457,10 @@ final class ReaderModel {
                     initialLocation: initialLocation,
                     config: .init(preferences: saved)
                 )
+                #if DEBUG
+                    ReaderLifetimes.track(navigator, as: .navigator)
+                #endif
+                readsRightToLeft = navigator.presentation.readingProgression == .rtl
                 preferences = ReaderPreferencesModel(navigator: navigator, preferences: saved)
                 navigator.delegate = delegate
                 delegate.onTap = { [weak self] in self?.toggleChrome() }
@@ -482,7 +492,7 @@ final class ReaderModel {
     struct OpenedPublication {
         let publication: Publication
         let contents: [ContentsEntry]
-        let readingOrder: [ReadiumShared.Link]
+        let spine: SpineIndex
         let positions: [Locator]
     }
 
@@ -505,14 +515,17 @@ final class ReaderModel {
         switch await opener.open(asset: asset, allowUserInteraction: false) {
         case .success(let publication):
             guard !publication.isRestricted else { return .failure(.drmProtected) }
-            let readingOrder = publication.readingOrder
+            #if DEBUG
+                ReaderLifetimes.track(publication, as: .publication)
+            #endif
+            let spine = SpineIndex(publication.readingOrder)
             let toc = (try? await publication.tableOfContents().get()) ?? []
             let positions = (try? await publication.positionsByReadingOrder().get())?.flatMap { $0 } ?? []
             return .success(
                 OpenedPublication(
                     publication: publication,
-                    contents: ContentsEntry.flatten(toc, readingOrder: readingOrder),
-                    readingOrder: readingOrder,
+                    contents: ContentsEntry.flatten(toc, spine: spine),
+                    spine: spine,
                     positions: positions
                 )
             )
