@@ -56,6 +56,44 @@ final class ReaderSettingsTests: XCTestCase {
         XCTAssertEqual(app.switches["Continuous Scrolling"].value as? String, "1", "Scrolling wasn't kept")
     }
 
+    /// *Custom* shows background and text colour pickers and their contrast, and is kept (P5.4a).
+    @MainActor
+    func testCustomPageColour() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestMode", "-UITestSeedBooks"]
+        app.launch()
+        let library = app.tabBars.buttons["Library"]
+        XCTAssertTrue(library.waitForExistence(timeout: 15))
+        library.tap()
+        waitForSeedBooks(app)
+        let tombs = app.descendants(matching: .any).matching(identifier: "library-book")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "The Tombs of Atuan, ")).firstMatch
+        openDrawer(app, from: tombs)
+        app.segmentedControls.buttons["Layout"].tap()
+        let custom = app.buttons["Custom"]
+        XCTAssertTrue(custom.waitForExistence(timeout: 5))
+        custom.tap()
+        XCTAssertTrue(custom.isSelected, "Custom wasn't selected")
+        for name in ["Background", "Text"] {
+            let picker = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).firstMatch
+            XCTAssertTrue(picker.waitForExistence(timeout: 5), "No \(name) colour picker")
+        }
+        // The starting colours are dark grey on warm paper, about 13:1.
+        let contrast = app.descendants(matching: .any)["reader-contrast"]
+        XCTAssertTrue(contrast.waitForExistence(timeout: 5))
+        XCTAssertTrue(contrast.label.hasPrefix("Contrast 12.9:1"), contrast.label)
+        try auditAccessibility(app, excluding: .dynamicType)
+
+        app.navigationBars["Text & Layout"].buttons["Done"].tap()
+        let aa = app.navigationBars.buttons["Text and Layout"]
+        if !aa.exists { app.webViews.firstMatch.tap() }
+        XCTAssertTrue(aa.waitForExistence(timeout: 5))
+        aa.tap()
+        app.segmentedControls.buttons["Layout"].tap()
+        XCTAssertTrue(app.buttons["Custom"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Custom"].isSelected, "Custom wasn't kept")
+    }
+
     /// The audit can't measure the drawer's lower rows at large sizes: it grows the text until they're pushed out of
     /// the sheet and unloaded. So the drawer is opened at an accessibility size instead (where it opens at full
     /// height), and every row on both tabs must be far taller than its 44 pt at the default size (each spacing's
