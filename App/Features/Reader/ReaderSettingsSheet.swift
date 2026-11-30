@@ -130,8 +130,16 @@ struct ReaderLayoutSettings: View {
             }
             .pickerStyle(.inline)
             .labelsHidden()
+            if model.pageColour == .custom {
+                ColorPicker("Background", selection: customBinding(\.background), supportsOpacity: false)
+                ColorPicker("Text", selection: customBinding(\.text), supportsOpacity: false)
+            }
         } header: {
             ReaderSectionNote("Page Colour")
+        } footer: {
+            if model.pageColour == .custom {
+                ReaderContrastNote(colours: model.customColours)
+            }
         }
         .disabled(model.isFixedLayout)
 
@@ -175,6 +183,39 @@ struct ReaderLayoutSettings: View {
             ReaderSectionNote("Applies while a book is open.")
         }
         .onChange(of: orientation) { _, lock in OrientationController.apply(lock) }
+    }
+
+    private func customBinding(_ keyPath: WritableKeyPath<CustomPageColours, Int>) -> Binding<SwiftUI.Color> {
+        Binding {
+            CustomPageColours.colour(model.customColours[keyPath: keyPath])
+        } set: { colour in
+            var colours = model.customColours
+            colours[keyPath: keyPath] = CustomPageColours.packed(colour)
+            model.setCustomColours(colours)
+        }
+    }
+}
+
+/// How readable the custom colours are: the contrast, with a warning below the 4.5:1 WCAG asks of body text.
+struct ReaderContrastNote: View {
+    let colours: CustomPageColours
+
+    var body: some View {
+        let ratio = colours.contrast.formatted(.number.precision(.fractionLength(1)))
+        if colours.isReadable {
+            Text("Contrast \(ratio):1.")
+                .foregroundStyle(.secondaryText)
+                .accessibilityIdentifier("reader-contrast")
+        } else {
+            Label {
+                Text("Low contrast (\(ratio):1): the text may be hard to read. Aim for 4.5:1 or more.")
+            } icon: {
+                Image(systemName: "exclamationmark.triangle")
+            }
+            .foregroundStyle(.secondaryText)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("reader-contrast")
+        }
     }
 }
 

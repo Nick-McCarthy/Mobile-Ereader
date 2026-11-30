@@ -1,4 +1,5 @@
 import BookStorage
+import Core
 import EPUBMetadata
 import LibraryServices
 import Persistence
@@ -10,10 +11,10 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// The reader (action plan P5.1–P5.2, docs/READER.md): opens the downloaded book with Readium at its saved
+/// The reader (action plan P5.1–P5.7, docs/READER.md): opens the downloaded book with Readium at its saved
 /// location, saves the location as the reader moves, and explains a book it can't open. A tap shows or hides the
-/// chrome (the top bar with *Library*, and the bottom bar with the progress); a page turn only turns the page, and
-/// hides the chrome if it's showing. Drawers come in P5.3–P5.7.
+/// chrome (the top bar with *Library*, the "Aa" drawer, bookmarks, and contents; the bottom bar with the progress
+/// slider); a page turn only turns the page, and hides the chrome if it's showing.
 struct ReaderView: View {
     let book: Book
     @Environment(\.appEnvironment) private var environment
@@ -22,7 +23,7 @@ struct ReaderView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AppStorage(OrientationLock.storageKey) private var orientation = OrientationLock.automatic
     @State private var model: ReaderModel?
-    @State private var showingSettings = false
+    @State private var drawer: ReaderDrawer?
 
     var body: some View {
         NavigationStack {
@@ -36,23 +37,52 @@ struct ReaderView: View {
                             Button("Close", systemImage: "xmark") { Task { await close() } }
                         }
                     }
-                    if isReading {
-                        ToolbarItem(placement: .primaryAction) {
-                            Button("Text and Layout", systemImage: "textformat.size") { showingSettings = true }
+                    if isReading, let model {
+                        ToolbarItemGroup(placement: .primaryAction) {
+                            Button("Text and Layout", systemImage: "textformat.size") { drawer = .settings }
+                            let marked = model.bookmarkOnPage != nil
+                            Button(
+                                marked ? LocalizedStringKey("Remove Bookmark") : "Add Bookmark",
+                                systemImage: marked ? "bookmark.fill" : "bookmark"
+                            ) {
+                                Task { await model.toggleBookmark() }
+                            }
+                            Button("Bookmarks", systemImage: "bookmark.circle") { drawer = .bookmarks }
+                            Button("Contents", systemImage: "list.bullet.indent") { drawer = .contents }
                         }
                     }
                 }
-                .sheet(isPresented: $showingSettings) {
-                    if let preferences = model?.preferences {
-                        // Half height shows the book change as you edit; at accessibility text sizes it would show
-                        // only a row or two, so the drawer opens at full height.
-                        ReaderSettingsSheet(model: preferences)
-                            .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
-                            // Opaque: see-through, the text's contrast would depend on the page behind it.
-                            .presentationBackground(SwiftUI.Color(uiColor: .systemGroupedBackground))
+                .sheet(item: $drawer) { drawer in
+                    Group {
+                        switch drawer {
+                        case .settings:
+                            if let preferences = model?.preferences { ReaderSettingsSheet(model: preferences) }
+                        case .bookmarks:
+                            if let model { ReaderBookmarksSheet(model: model) }
+                        case .contents:
+                            if let model { ReaderContentsSheet(model: model) }
+                        }
                     }
+                    // Half height shows the book change as you edit; at accessibility text sizes it would show
+                    // only a row or two, so the drawers open at full height.
+                    .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+                    // Opaque: see-through, the text's contrast would depend on the page behind it.
+                    .presentationBackground(SwiftUI.Color(uiColor: .systemGroupedBackground))
                 }
-                .navigationTitle(isReading ? book.title : "")
+                .alert(
+                    "Couldn't Save the Bookmark",
+                    isPresented: Binding(
+                        get: { model?.bookmarkFailed == true },
+                        set: { if !$0 { model?.bookmarkFailed = false } }
+                    )
+                ) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text("Try again.")
+                }
+                // No title while reading: beside the five buttons it would be cut to a word or two (and the
+                // audit flags it as clipped). The library row, and the contents' current chapter, say where you are.
+                .navigationTitle("")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbarBackground(.visible, for: .navigationBar)
                 .toolbar(chromeVisible ? .visible : .hidden, for: .navigationBar)
@@ -69,7 +99,10 @@ struct ReaderView: View {
         }
         // The orientation lock applies only while the reader is open (P5.4).
         .onAppear { OrientationController.apply(orientation) }
-        .onDisappear { OrientationController.apply(.automatic) }
+        .onDisappear {
+            OrientationController.apply(.automatic)
+            model?.stop()
+        }
         .onChange(of: scenePhase) { _, phase in
             guard phase != .active, let model else { return }
             // The app may be suspended right after this, so ask for time to finish the save (audit F2-C2).
@@ -104,7 +137,7 @@ struct ReaderView: View {
                 }
                 .overlay(alignment: .bottom) {
                     if chromeVisible, let model {
-                        ReaderBottomBar(progression: model.progression)
+                        ReaderProgressBar(model: model)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
@@ -124,22 +157,11 @@ struct ReaderView: View {
     }
 }
 
-/// The bottom bar: how far through the book the reader is. The draggable slider comes with P5.7.
-struct ReaderBottomBar: View {
-    let progression: Double
+/// The reader's drawers: text and layout (P5.3–P5.4), bookmarks (P5.5), and contents (P5.6).
+enum ReaderDrawer: String, Identifiable {
+    case settings, bookmarks, contents
 
-    var body: some View {
-        let percent = progression.formatted(.percent.precision(.fractionLength(0)))
-        Text(percent)
-            .font(.footnote)
-            .monospacedDigit()
-            .foregroundStyle(.secondaryText)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .background(.bar)
-            .accessibilityLabel(Text("\(percent) read"))
-            .accessibilityIdentifier("reader-progress")
-    }
+    var id: Self { self }
 }
 
 /// Asks iOS for time to finish work as the app leaves the foreground, and gives it back when the work is done or
@@ -212,8 +234,25 @@ final class ReaderModel {
     private(set) var chromeVisible = true
     /// How far through the book (0…1), for the bottom bar.
     private(set) var progression: Double
+    /// The book's bookmarks, in reading order (P5.5).
+    private(set) var bookmarks: [Bookmark] = []
+    /// Saving or deleting a bookmark failed; the reader says so.
+    var bookmarkFailed = false
+    /// The book's table of contents, flattened (P5.6).
+    private(set) var contents: [ContentsEntry] = []
+    /// The contents entry for the page on screen.
+    private(set) var currentChapterID: ContentsEntry.ID?
+    /// The part of the book on screen, as total progression, to tell whether a bookmark is on this page.
+    private(set) var visibleProgression: ClosedRange<Double>?
     let book: Book
     private let files: BookFileStore
+    private let bookmarkStore: any BookmarkRepository
+    private var bookmarkObservation: Task<Void, Never>?
+    /// The book's spine and positions, read once as it opens, for the contents and the progress slider (P5.7).
+    private var readingOrder: [ReadiumShared.Link] = []
+    private var positions: [Locator] = []
+    /// A jump from the progress slider keeps the bars showing until then, so the reader sees where they landed.
+    private var keepChromeUntil: Date?
     private let delegate: ReaderNavigatorDelegate
     /// Arrow and space keys turn pages; taps never do, so every tap only toggles the chrome.
     private var keyboard: DirectionalNavigationAdapter?
@@ -223,6 +262,7 @@ final class ReaderModel {
     init(book: Book, environment: AppEnvironment) {
         self.book = book
         self.files = environment.files
+        self.bookmarkStore = environment.repositories.bookmarks
         self.progression = book.progression
         let saver = ReadingPositionSaver(bookId: book.id, positions: environment.repositories.readingPositions)
         self.delegate = ReaderNavigatorDelegate(saver: saver, progression: book.progression)
@@ -234,10 +274,147 @@ final class ReaderModel {
         chromeVisible.toggle()
     }
 
-    /// The reader moved to another page, by a swipe, a key, or a link. The bars hide if they're showing.
+    /// The reader moved to another page, by a swipe, a key, or a link. The bars hide if they're showing, unless the
+    /// progress slider moved it.
     private func pageTurned(progression: Double) {
         self.progression = progression
+        if let keepChromeUntil, Date() < keepChromeUntil { return }
         chromeVisible = false
+    }
+
+    /// Every location reported, including the first: what's on screen and which chapter it's in.
+    private func locationChanged(_ locator: Locator, visible: ClosedRange<Double>?) {
+        let total = locator.locations.totalProgression ?? progression
+        progression = total
+        visibleProgression = visible ?? total...total
+        currentChapterID = ContentsEntry.current(in: contents, readingOrderIndex: readingOrderIndex(of: locator))
+    }
+
+    private var navigator: EPUBNavigatorViewController? {
+        if case .ready(let navigator) = state { navigator } else { nil }
+    }
+
+    private func readingOrderIndex(of locator: Locator) -> Int? {
+        readingOrder.firstIndexWithHREF(locator.href)
+    }
+
+    /// Stops watching the bookmarks, as the reader closes.
+    func stop() {
+        bookmarkObservation?.cancel()
+        bookmarkObservation = nil
+    }
+
+    // MARK: Bookmarks (P5.5)
+
+    /// The bookmark on the page on screen, if there is one.
+    var bookmarkOnPage: Bookmark? {
+        guard let visibleProgression else { return nil }
+        return bookmarks.first { Self.isOnPage($0.progression, visible: visibleProgression) }
+    }
+
+    /// Whether a bookmark's progression falls on the page showing `visible` (its top included, the next page's
+    /// top not, except at the end of the book).
+    static func isOnPage(_ progression: Double, visible: ClosedRange<Double>) -> Bool {
+        let tolerance = 0.000_5
+        if visible.upperBound - visible.lowerBound < tolerance {
+            return abs(progression - visible.lowerBound) < tolerance
+        }
+        return progression >= visible.lowerBound - tolerance
+            && (progression < visible.upperBound || visible.upperBound >= 1)
+    }
+
+    /// Bookmarks the page on screen, or removes its bookmark.
+    func toggleBookmark() async {
+        if let existing = bookmarkOnPage {
+            await deleteBookmarks([existing.id])
+            return
+        }
+        guard let navigator, let locator = navigator.currentLocation, let json = try? locator.jsonString() else {
+            return
+        }
+        // The snippet comes from the book's page, so it's untrusted text: tidied, cut short, shown verbatim.
+        let visible = await navigator.firstVisibleElementLocator()
+        let snippet = TextSnippet.make(
+            visible?.text.highlight ?? visible?.text.after,
+            maxLength: Bookmark.maxSnippetLength
+        )
+        let bookmark = Bookmark(
+            bookId: book.id,
+            locatorJSON: json,
+            chapterTitle: chapterTitle(for: locator),
+            progression: locator.locations.totalProgression ?? progression,
+            textSnippet: snippet
+        )
+        do {
+            try await bookmarkStore.addBookmark(bookmark)
+        } catch {
+            bookmarkFailed = true
+        }
+    }
+
+    func deleteBookmarks(_ ids: [Bookmark.ID]) async {
+        do {
+            for id in ids { try await bookmarkStore.deleteBookmark(id: id) }
+        } catch {
+            bookmarkFailed = true
+        }
+    }
+
+    func go(to bookmark: Bookmark) async {
+        guard let navigator, let locator = Self.locator(fromJSON: bookmark.locatorJSON) else { return }
+        await navigator.go(to: locator)
+    }
+
+    private func observeBookmarks() {
+        let stream = bookmarkStore.observeBookmarks(forBook: book.id)
+        bookmarkObservation = Task { [weak self] in
+            do {
+                for try await bookmarks in stream {
+                    guard let self else { return }
+                    self.bookmarks = bookmarks
+                }
+            } catch {
+                // The list stays as it was; the next open tries again.
+            }
+        }
+    }
+
+    // MARK: Contents (P5.6) and progress (P5.7)
+
+    func go(to entry: ContentsEntry) async {
+        await navigator?.go(to: entry.link)
+    }
+
+    /// The title of the chapter the page on screen is in.
+    var currentChapterTitle: String? {
+        currentChapterID.map { contents[$0].title }
+    }
+
+    /// The chapter a location is in: its contents entry's title, or the title Readium gives it.
+    func chapterTitle(for locator: Locator) -> String? {
+        if let id = ContentsEntry.current(in: contents, readingOrderIndex: readingOrderIndex(of: locator)) {
+            return contents[id].title
+        }
+        return TextSnippet.make(locator.title, maxLength: ContentsEntry.maxTitleLength)
+    }
+
+    /// The chapter at a point the progress slider is dragged to.
+    func chapterTitle(atProgression value: Double) -> String? {
+        ReaderPositions.locator(in: positions, atProgression: value).flatMap { chapterTitle(for: $0) }
+    }
+
+    /// Whether the slider can move through the book: a book without positions can't be located by progression.
+    var canJump: Bool {
+        !positions.isEmpty
+    }
+
+    /// Moves to a point in the book, from the progress slider. The bars stay up so the reader sees where they are.
+    func jump(toProgression value: Double) async {
+        guard let navigator, let target = ReaderPositions.locator(in: positions, atProgression: value) else { return }
+        // Loading another chapter can take a while, and Readium reports the move once it's settled.
+        keepChromeUntil = .distantFuture
+        await navigator.go(to: target)
+        keepChromeUntil = Date().addingTimeInterval(1)
     }
 
     func load() async {
@@ -253,7 +430,11 @@ final class ReaderModel {
         switch await Self.openPublication(at: url) {
         case .failure(let failure):
             state = .failed(failure)
-        case .success(let publication):
+        case .success(let opened):
+            let publication = opened.publication
+            contents = opened.contents
+            readingOrder = opened.readingOrder
+            positions = opened.positions
             let initialLocation = Self.locator(fromJSON: await delegate.saver.savedLocatorJSON())
             // The block must be ready before the navigator makes its first web view (A2.1).
             do {
@@ -273,6 +454,9 @@ final class ReaderModel {
                 preferences = ReaderPreferencesModel(navigator: navigator, preferences: saved)
                 navigator.delegate = delegate
                 delegate.onTap = { [weak self] in self?.toggleChrome() }
+                delegate.onLocationChange = { [weak self] locator, visible in
+                    self?.locationChanged(locator, visible: visible)
+                }
                 delegate.onPageTurn = { [weak self] progression in self?.pageTurned(progression: progression) }
                 let keyboard = DirectionalNavigationAdapter(
                     pointerPolicy: .init(types: []),
@@ -281,6 +465,7 @@ final class ReaderModel {
                 keyboard.bind(to: navigator)
                 self.keyboard = keyboard
                 state = .ready(navigator)
+                observeBookmarks()
             } catch {
                 state = .failed(publication.isRestricted ? .drmProtected : .unreadable)
             }
@@ -292,9 +477,20 @@ final class ReaderModel {
         await delegate.flush()
     }
 
+    /// A publication Readium opened, with what the reader needs from it, read here (off the main actor, where the
+    /// non-Sendable publication can be used) rather than later.
+    struct OpenedPublication {
+        let publication: Publication
+        let contents: [ContentsEntry]
+        let readingOrder: [ReadiumShared.Link]
+        let positions: [Locator]
+    }
+
     /// Checks the file for DRM and damage (every EPUB is untrusted), then opens it with Readium. Only the local
     /// file is read: the HTTP client is required by Readium's API but never used for a `file:` URL.
-    nonisolated private static func openPublication(at url: URL) async -> sending Result<Publication, ReaderFailure> {
+    nonisolated private static func openPublication(
+        at url: URL
+    ) async -> sending Result<OpenedPublication, ReaderFailure> {
         switch await EPUBReadability.check(fileAt: url) {
         case .drmProtected: return .failure(.drmProtected)
         case .unreadable: return .failure(.unreadable)
@@ -308,7 +504,18 @@ final class ReaderModel {
         let opener = PublicationOpener(parser: EPUBParser())
         switch await opener.open(asset: asset, allowUserInteraction: false) {
         case .success(let publication):
-            return publication.isRestricted ? .failure(.drmProtected) : .success(publication)
+            guard !publication.isRestricted else { return .failure(.drmProtected) }
+            let readingOrder = publication.readingOrder
+            let toc = (try? await publication.tableOfContents().get()) ?? []
+            let positions = (try? await publication.positionsByReadingOrder().get())?.flatMap { $0 } ?? []
+            return .success(
+                OpenedPublication(
+                    publication: publication,
+                    contents: ContentsEntry.flatten(toc, readingOrder: readingOrder),
+                    readingOrder: readingOrder,
+                    positions: positions
+                )
+            )
         case .failure:
             return .failure(.unreadable)
         }
@@ -336,6 +543,8 @@ final class ReaderNavigatorDelegate: NSObject, EPUBNavigatorDelegate {
     var onTap: (() -> Void)?
     /// The location moved to another page (not the location reported as the book opens), with the progression.
     var onPageTurn: ((Double) -> Void)?
+    /// Every location reported, with the part of the book on screen (total progression), if Readium knows it.
+    var onLocationChange: ((Locator, ClosedRange<Double>?) -> Void)?
     /// The last location reported, to tell a page turn from the same page reported again.
     private var lastLocation: (href: String, progression: Double?)?
 
@@ -354,6 +563,7 @@ final class ReaderNavigatorDelegate: NSObject, EPUBNavigatorDelegate {
 
     func navigator(_ navigator: any Navigator, locationDidChange locator: Locator) {
         if let total = locator.locations.totalProgression { progression = total }
+        onLocationChange?(locator, (navigator as? EPUBNavigatorViewController)?.viewport?.progression)
         let location = (href: locator.href.string, progression: locator.locations.progression)
         if let last = lastLocation, last.href != location.href || last.progression != location.progression {
             onPageTurn?(progression)

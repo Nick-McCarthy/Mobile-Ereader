@@ -89,10 +89,13 @@ extension XCTestCase {
     }
 
     /// A Dynamic Type report on an element that isn't inside the window: a lazy list or form has unloaded the row
-    /// (it's off screen), so the audit couldn't measure it. Rows on screen are always checked (A2.4).
+    /// (it's off screen), so the audit couldn't measure it. Rows on screen are always checked (A2.4). The same for a
+    /// contrast report on a row cut off by the window's edge: the audit samples colours the row doesn't show.
     @MainActor
     private static func isOutsideWindow(_ issue: XCUIAccessibilityAuditIssue, window: CGRect) -> Bool {
-        guard issue.auditType == .dynamicType, let element = issue.element else { return false }
+        guard issue.auditType == .dynamicType || issue.auditType == .contrast, let element = issue.element else {
+            return false
+        }
         guard element.exists else { return true }
         let frame = element.frame
         return frame.isEmpty || !window.insetBy(dx: -1, dy: -1).contains(frame)

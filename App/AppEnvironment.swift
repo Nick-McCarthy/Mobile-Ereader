@@ -196,6 +196,7 @@ struct AppEnvironment: Sendable {
                     CollectionsTabMode.storageKey,
                     AuthorDisplayFormat.storageKey,
                     ReaderPreferenceStore.storageKey,
+                    CustomPageColours.storageKey,
                     OrientationLock.storageKey,
                 ]
                 for key in keys {

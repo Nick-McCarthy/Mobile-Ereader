@@ -1,3 +1,4 @@
+import Core
 import Observation
 import ReadiumNavigator
 import SwiftUI
@@ -21,18 +22,66 @@ enum ReaderPreferenceStore {
     }
 }
 
+/// The colours last chosen for the *Custom* page colour (P5.4a), packed `0xRRGGBB`, kept so that picking another
+/// page colour and coming back doesn't lose them.
+struct CustomPageColours: Codable, Equatable {
+    static let storageKey = "readerCustomPageColours"
+    /// Dark grey on warm paper: about 13:1.
+    static let initial = CustomPageColours(background: 0xFAF4E8, text: 0x2B2B2B)
+
+    var background: Int
+    var text: Int
+
+    var contrast: Double {
+        ColourContrast.ratio(background, text)
+    }
+
+    var isReadable: Bool {
+        contrast >= ColourContrast.minimumForText
+    }
+
+    static func load(from defaults: UserDefaults = .standard) -> CustomPageColours {
+        guard let data = defaults.data(forKey: storageKey),
+            let colours = try? JSONDecoder().decode(CustomPageColours.self, from: data)
+        else { return initial }
+        return colours
+    }
+
+    func save(to defaults: UserDefaults = .standard) {
+        guard let data = try? JSONEncoder().encode(self) else { return }
+        defaults.set(data, forKey: Self.storageKey)
+    }
+
+    /// A SwiftUI colour from the picker, packed (any opacity is ignored; wide-gamut colours are clamped to sRGB).
+    static func packed(_ colour: SwiftUI.Color) -> Int {
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        var alpha: CGFloat = 0
+        _ = UIColor(colour).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        return ColourContrast.packed(red: red, green: green, blue: blue)
+    }
+
+    static func colour(_ packed: Int) -> SwiftUI.Color {
+        SwiftUI.Color(uiColor: ReadiumNavigator.Color(rawValue: packed).uiColor)
+    }
+}
+
 /// Edits the open book's settings with Readium's preferences editor, which knows which settings this book can use.
 /// Each change is shown at once (`submitPreferences`) and saved.
 @MainActor @Observable
 final class ReaderPreferencesModel {
     /// What's saved and shown. Views read the editor through this, so they update when it changes.
     private(set) var preferences: EPUBPreferences
+    /// The *Custom* page colour's colours, shown and kept even while another page colour is chosen.
+    private(set) var customColours: CustomPageColours
     let editor: EPUBPreferencesEditor
     private let navigator: EPUBNavigatorViewController
 
     init(navigator: EPUBNavigatorViewController, preferences: EPUBPreferences) {
         self.navigator = navigator
         self.preferences = preferences
+        self.customColours = CustomPageColours.load()
         self.editor = navigator.editor(of: preferences)
     }
 
@@ -105,11 +154,25 @@ final class ReaderPreferencesModel {
     }
 
     func setPageColour(_ colour: PageColour) {
+        let custom = customColours
         change { editor in
             editor.theme.set(colour.theme)
-            editor.backgroundColor.set(colour.backgroundColor)
-            editor.textColor.set(nil)
+            if colour == .custom {
+                editor.backgroundColor.set(ReadiumNavigator.Color(rawValue: custom.background))
+                editor.textColor.set(ReadiumNavigator.Color(rawValue: custom.text))
+            } else {
+                editor.backgroundColor.set(colour.backgroundColor)
+                editor.textColor.set(nil)
+            }
         }
+    }
+
+    /// Changes one of the custom colours, and shows it if *Custom* is the page colour.
+    func setCustomColours(_ colours: CustomPageColours) {
+        guard colours != customColours else { return }
+        customColours = colours
+        colours.save()
+        if pageColour == .custom { setPageColour(.custom) }
     }
 
     var scroll: Bool {
@@ -151,9 +214,10 @@ final class ReaderPreferencesModel {
     }
 }
 
-/// The page colours offered: Readium's three themes, and black for OLED screens (the dark theme on black).
+/// The page colours offered: Readium's three themes, black for OLED screens (the dark theme on black), and the
+/// reader's own background and text colours (P5.4a).
 enum PageColour: String, CaseIterable, Identifiable {
-    case white, sepia, dark, black
+    case white, sepia, dark, black, custom
 
     var id: Self { self }
 
@@ -163,12 +227,13 @@ enum PageColour: String, CaseIterable, Identifiable {
         case .sepia: "Sepia"
         case .dark: "Dark"
         case .black: "Black"
+        case .custom: "Custom"
         }
     }
 
     var theme: Theme? {
         switch self {
-        case .white: nil
+        case .white, .custom: nil
         case .sepia: .sepia
         case .dark, .black: .dark
         }
@@ -179,6 +244,11 @@ enum PageColour: String, CaseIterable, Identifiable {
     }
 
     init(_ preferences: EPUBPreferences) {
+        // Only *Custom* sets a text colour.
+        if preferences.textColor != nil {
+            self = .custom
+            return
+        }
         switch preferences.theme {
         case .sepia: self = .sepia
         case .dark: self = preferences.backgroundColor == nil ? .dark : .black
