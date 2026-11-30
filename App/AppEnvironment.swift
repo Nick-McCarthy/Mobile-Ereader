@@ -33,7 +33,7 @@ struct AppEnvironment: Sendable {
     let uiTestLinkedFolder: URL?
     /// UI tests only: the downloaded seed book's file. A small EPUB; text with `-UITestCorruptBook`; a book that
     /// tries to reach the network with `-UITestRemoteLoadingBook`; one marked as DRM-protected with
-    /// `-UITestDRMBook`; and none at all with `-UITestMissingBookFile`.
+    /// `-UITestDRMBook`; and none at all with `-UITestMissingBookFile` (the library then says it's missing).
     let uiTestBookFile: Data?
 
     init(
