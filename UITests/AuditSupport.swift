@@ -8,12 +8,21 @@ extension XCTestCase {
     /// When the first pass finds issues, it waits two seconds and audits again, and reports what the second pass
     /// finds: on CI the first pass sometimes measures a screen mid-transition (colours half-way into Dark Mode, cells
     /// still laying out). A real issue is found by both passes. See docs/UI_SPEC.md#all-screens.
+    ///
+    /// `excluding` leaves out whole checks for a screen that tests them another way: the reader's drawer skips
+    /// `.dynamicType` because `ReaderSettingsTests.testDrawerRowsGrowWithDynamicType` opens it at an accessibility
+    /// size and checks every row grows.
     @MainActor
-    func auditAccessibility(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) throws {
-        var issues = try auditIssues(app)
+    func auditAccessibility(
+        _ app: XCUIApplication,
+        excluding excluded: XCUIAccessibilityAuditType = [],
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        var issues = try auditIssues(app, excluding: excluded)
         if !issues.isEmpty {
             RunLoop.current.run(until: Date().addingTimeInterval(2))
-            issues = try auditIssues(app)
+            issues = try auditIssues(app, excluding: excluded)
         }
         if !issues.isEmpty {
             // One line: xcbeautify shows only the first line of a failure message.
@@ -24,12 +33,15 @@ extension XCTestCase {
 
     /// One audit pass: every issue that isn't excluded, described with its element.
     @MainActor
-    private func auditIssues(_ app: XCUIApplication) throws -> [String] {
+    private func auditIssues(
+        _ app: XCUIApplication,
+        excluding excluded: XCUIAccessibilityAuditType
+    ) throws -> [String] {
         var issues: [String] = []
         let firstRow = Self.firstRowY(app)
         let lowerCells = Self.lowerBookCellFrames(app, firstRow: firstRow)
         let window = app.windows.firstMatch.frame
-        try app.performAccessibilityAudit { issue in
+        try app.performAccessibilityAudit(for: XCUIAccessibilityAuditType.all.subtracting(excluded)) { issue in
             if Self.isKnownSystemIssue(issue) { return true }
             if Self.isOffScreenLazyCell(issue, firstRow: firstRow, lowerCells: lowerCells) { return true }
             if Self.isOutsideWindow(issue, window: window) { return true }

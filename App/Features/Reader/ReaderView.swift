@@ -19,6 +19,7 @@ struct ReaderView: View {
     @Environment(\.appEnvironment) private var environment
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AppStorage(OrientationLock.storageKey) private var orientation = OrientationLock.automatic
     @State private var model: ReaderModel?
     @State private var showingSettings = false
@@ -43,8 +44,12 @@ struct ReaderView: View {
                 }
                 .sheet(isPresented: $showingSettings) {
                     if let preferences = model?.preferences {
+                        // Half height shows the book change as you edit; at accessibility text sizes it would show
+                        // only a row or two, so the drawer opens at full height.
                         ReaderSettingsSheet(model: preferences)
-                            .presentationDetents([.medium, .large])
+                            .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+                            // Opaque: see-through, the text's contrast would depend on the page behind it.
+                            .presentationBackground(SwiftUI.Color(uiColor: .systemGroupedBackground))
                     }
                 }
                 .navigationTitle(isReading ? book.title : "")
