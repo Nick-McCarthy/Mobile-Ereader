@@ -32,8 +32,9 @@ struct AppEnvironment: Sendable {
     /// UI tests only (`-UITestLinkedFolder`): an empty folder to link as the iCloud source at launch.
     let uiTestLinkedFolder: URL?
     /// UI tests only: the downloaded seed book's file. A small EPUB; text with `-UITestCorruptBook`; a book that
-    /// tries to reach the network with `-UITestRemoteLoadingBook`.
-    let uiTestBookFile: Data
+    /// tries to reach the network with `-UITestRemoteLoadingBook`; one marked as DRM-protected with
+    /// `-UITestDRMBook`; and none at all with `-UITestMissingBookFile`.
+    let uiTestBookFile: Data?
 
     init(
         database: AppDatabase,
@@ -41,7 +42,7 @@ struct AppEnvironment: Sendable {
         usesKeychain: Bool = true,
         uiTestSeedBooks: [Book] = [],
         uiTestLinkedFolder: URL? = nil,
-        uiTestBookFile: Data = Data()
+        uiTestBookFile: Data? = nil
     ) {
         self.repositories = DatabaseRepositories(database: database)
         self.files = files
@@ -91,7 +92,7 @@ struct AppEnvironment: Sendable {
         for book in uiTestSeedBooks {
             try? await repositories.books.save(book)
             // A small real EPUB, so the downloaded book opens in the reader (or a test's variant of it).
-            if let path = book.localFilePath {
+            if let path = book.localFilePath, let uiTestBookFile {
                 let url = files.url(forBookPath: path)
                 try? FileManager.default.createDirectory(
                     at: url.deletingLastPathComponent(),
@@ -161,8 +162,10 @@ struct AppEnvironment: Sendable {
             return [tombs, placeholder, failed, missing]
         }
 
-        private static func seedBookFile(for arguments: [String]) -> Data {
+        private static func seedBookFile(for arguments: [String]) -> Data? {
+            if arguments.contains("-UITestMissingBookFile") { return nil }
             if arguments.contains("-UITestCorruptBook") { return Data("UI test".utf8) }
+            if arguments.contains("-UITestDRMBook") { return UITestBook.drmEPUB }
             if arguments.contains("-UITestRemoteLoadingBook") { return UITestBook.remoteLoadingEPUB }
             return UITestBook.epub
         }
