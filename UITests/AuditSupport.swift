@@ -27,10 +27,12 @@ extension XCTestCase {
     private func auditIssues(_ app: XCUIApplication) throws -> [String] {
         var issues: [String] = []
         let firstRow = Self.firstRowY(app)
-        let lowerCells = Self.lowerBookCellFrames(app, firstRow: firstRow) + Self.lowerListCellFrames(app)
+        let lowerCells = Self.lowerBookCellFrames(app, firstRow: firstRow)
+        let window = app.windows.firstMatch.frame
         try app.performAccessibilityAudit { issue in
             if Self.isKnownSystemIssue(issue) { return true }
             if Self.isOffScreenLazyCell(issue, firstRow: firstRow, lowerCells: lowerCells) { return true }
+            if Self.isOutsideWindow(issue, window: window) { return true }
             let element = issue.element.map { "\($0.elementType.rawValue) \"\($0.label)\" \($0.frame)" } ?? "no element"
             issues.append("\(issue.compactDescription) on \(element): \(issue.detailedDescription)")
             return true
@@ -56,20 +58,22 @@ extension XCTestCase {
             .filter { $0.minY > firstRow + 1 }
     }
 
-    /// The frames of the list and form rows below the first one on screen, taken before the audit (P4.4).
+    /// A Dynamic Type report on an element that isn't inside the window: a lazy list or form has unloaded the row
+    /// (it's off screen), so the audit couldn't measure it. Rows on screen are always checked (A2.4).
     @MainActor
-    private static func lowerListCellFrames(_ app: XCUIApplication) -> [CGRect] {
-        let frames = app.cells.allElementsBoundByIndex.map(\.frame).filter { !$0.isEmpty }
-        guard let top = frames.map(\.minY).min() else { return [] }
-        return frames.filter { $0.minY > top + 1 }
+    private static func isOutsideWindow(_ issue: XCUIAccessibilityAuditIssue, window: CGRect) -> Bool {
+        guard issue.auditType == .dynamicType, let element = issue.element else { return false }
+        guard element.exists else { return true }
+        let frame = element.frame
+        return frame.isEmpty || !window.insetBy(dx: -1, dy: -1).contains(frame)
     }
 
     /// The Dynamic Type check grows the text, which pushes lower rows off screen (book cells; collection headers,
     /// *See All*, and empty-section messages; Settings' manage and licence rows), and the lazy grid or list then
     /// unloads them, so the audit can't measure them and reports "Dynamic Type font sizes are partially
     /// unsupported". The first row is the same view and is still checked, so only lower rows are skipped, along
-    /// with text inside a lower book cell or a lower list or form row (any `List` or `Form`, P4.4). Those rows are
-    /// still checked for everything else (contrast, clipping, hit area, labels). See docs/UI_SPEC.md#all-screens.
+    /// with text inside a lower book cell. Those rows are still checked for everything else (contrast, clipping,
+    /// hit area, labels). See docs/UI_SPEC.md#all-screens.
     @MainActor
     private static func isOffScreenLazyCell(
         _ issue: XCUIAccessibilityAuditIssue,
