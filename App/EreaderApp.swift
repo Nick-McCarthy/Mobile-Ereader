@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct EreaderApp: App {
+    /// Only for the reader's orientation lock (P5.4).
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var environment: AppEnvironment?
     @State private var importController: BookImportController?
     @State private var syncCoordinator: SyncCoordinator?

@@ -19,7 +19,9 @@ struct ReaderView: View {
     @Environment(\.appEnvironment) private var environment
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(OrientationLock.storageKey) private var orientation = OrientationLock.automatic
     @State private var model: ReaderModel?
+    @State private var showingSettings = false
 
     var body: some View {
         NavigationStack {
@@ -32,6 +34,17 @@ struct ReaderView: View {
                         } else {
                             Button("Close", systemImage: "xmark") { Task { await close() } }
                         }
+                    }
+                    if isReading {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Text and Layout", systemImage: "textformat.size") { showingSettings = true }
+                        }
+                    }
+                }
+                .sheet(isPresented: $showingSettings) {
+                    if let preferences = model?.preferences {
+                        ReaderSettingsSheet(model: preferences)
+                            .presentationDetents([.medium, .large])
                     }
                 }
                 .navigationTitle(isReading ? book.title : "")
@@ -49,6 +62,9 @@ struct ReaderView: View {
             self.model = model
             await model.load()
         }
+        // The orientation lock applies only while the reader is open (P5.4).
+        .onAppear { OrientationController.apply(orientation) }
+        .onDisappear { OrientationController.apply(.automatic) }
         .onChange(of: scenePhase) { _, phase in
             guard phase != .active, let model else { return }
             // The app may be suspended right after this, so ask for time to finish the save (audit F2-C2).
@@ -196,6 +212,8 @@ final class ReaderModel {
     private let delegate: ReaderNavigatorDelegate
     /// Arrow and space keys turn pages; taps never do, so every tap only toggles the chrome.
     private var keyboard: DirectionalNavigationAdapter?
+    /// The "Aa" drawer's settings, once the book is open.
+    private(set) var preferences: ReaderPreferencesModel?
 
     init(book: Book, environment: AppEnvironment) {
         self.book = book
@@ -240,10 +258,14 @@ final class ReaderModel {
                 return
             }
             do {
+                // Opens with the saved text and layout settings, so the book isn't laid out twice.
+                let saved = ReaderPreferenceStore.load()
                 let navigator = try EPUBNavigatorViewController(
                     publication: publication,
-                    initialLocation: initialLocation
+                    initialLocation: initialLocation,
+                    config: .init(preferences: saved)
                 )
+                preferences = ReaderPreferencesModel(navigator: navigator, preferences: saved)
                 navigator.delegate = delegate
                 delegate.onTap = { [weak self] in self?.toggleChrome() }
                 delegate.onPageTurn = { [weak self] progression in self?.pageTurned(progression: progression) }

@@ -137,8 +137,9 @@ Spec: [`READER.md`](READER.md).
   *Status:* done. `ReaderView` checks the file (`EPUBReadability`, EPUBMetadata: DRM licences, encrypted content, damage), opens it with `AssetRetriever` + `PublicationOpener(parser: EPUBParser())`, and hosts `EPUBNavigatorViewController` in `ReaderContainerView`. `ReadingPositionSaver` (LibraryServices) restores the saved `Locator` and saves each new one after ~1 s, and at once on close or backgrounding. `BookOpener` already sets `lastOpenedAt`. Web links open in Safari View Controller only. Details in [`READER.md`](READER.md#as-implemented-p51).
 - [x] **P5.2 Chrome & gestures** — tap toggles chrome; horizontal drag only turns pages (never toggles chrome); back button returns to library.
   *Done when:* XCUITest verifies tap shows chrome and swipe does not.
-- [ ] **P5.3 "Aa" drawer — Font tab** — font family (incl. bundled fonts), size, line/letter/word/paragraph spacing.
-- [ ] **P5.4 "Aa" drawer — Layout tab** — page colour/theme, continuous scrolling, alignment (+ hyphenation), orientation lock.
+- [x] **P5.3 "Aa" drawer — Font tab** — font family (incl. bundled fonts), size, line/letter/word/paragraph spacing.
+- [x] **P5.4 "Aa" drawer — Layout tab** — page colour/theme, continuous scrolling, alignment (+ hyphenation), orientation lock. *As built:* White, Sepia, Dark, and Black page colours; custom colours are P5.4a. See [`READER.md`](READER.md#as-implemented-p53p54).
+- [ ] **P5.4a Custom page colour** — a *Custom* page colour with background and text colour pickers (`EPUBPreferences.backgroundColor`, `textColor`), checked for contrast.
 - [ ] **P5.5 Bookmarks** — add/remove bookmark button with filled state; bookmarks drawer (sorted, tap to jump, swipe to delete).
 - [ ] **P5.6 Chapter navigation drawer** — nested TOC with current-chapter highlight.
 - [ ] **P5.7 Progress bar** — draggable slider with percentage and chapter preview; navigates on release.
@@ -159,6 +160,6 @@ Spec: [`READER.md`](READER.md).
 
 ## Open questions for the owner
 1. **Distribution:** personal use only, or public App Store? (Public needs Dropbox production approval and Microsoft publisher verification, both free.)
-2. **Bundled fonts:** any specific fonts wanted beyond system serif/sans and an accessibility font?
+2. **Bundled fonts:** any specific fonts wanted beyond system serif/sans and an accessibility font? *For now (P5.3):* the iOS fonts Readium recommends, plus the three accessibility fonts Readium bundles (OpenDyslexic, AccessibleDfA, iA Writer Duospace). Others, such as Literata or Atkinson Hyperlegible, would need their font files added to the app (OFL-licensed) and declared with `CSSFontFamilyDeclaration`.
 3. **Remove from Library for synced books:** P3.6 offers it only for local imports and detached books, because a linked source's book would come back at the next sync. Should it be offered for synced books too, remembering the removed file so sync skips it (an "excluded files" list, with a way to undo in Settings)?
 4. **Privacy policy URL:** where will the privacy policy be hosted (for example a GitHub Pages page in this repository)? Apple requires it, and so do Dropbox production approval and Microsoft publisher verification. Settings › About & Privacy shows a *Privacy Policy* link once `AboutPrivacyView.privacyPolicyURL` is set.
