@@ -60,15 +60,12 @@ public actor DownloadManager {
         if let running = tasks[bookId] {
             return try await running.value
         }
-        guard let book = try await books.book(id: bookId) else { throw DownloadError.bookNotFound }
-        if book.downloadState == .downloaded, book.localFilePath != nil, !book.isDownloadStale {
-            return book
+        // Registered before anything suspends, so a call that arrives meanwhile (a quick double tap) joins this
+        // download instead of starting a second one into the same partial file (actor reentrancy, A2.3).
+        let (books, files, retry, center) = (books, files, retry, progressCenter)
+        let task = Task {
+            try await Self.start(bookId, remote: remote, books: books, files: files, retry: retry, progress: center)
         }
-        guard let file = Self.remoteFile(for: book) else { throw DownloadError.notDownloadable }
-
-        let job = Job(book: book, file: file, remote: remote, books: books, files: files, retry: retry)
-        let center = progressCenter
-        let task = Task { try await Self.run(job, progress: center) }
         tasks[bookId] = task
         defer { tasks[bookId] = nil }
         return try await withTaskCancellationHandler {
@@ -151,6 +148,25 @@ public actor DownloadManager {
         )
     }
 
+    /// Reads the book and downloads it, unless it is already downloaded and up to date.
+    @concurrent
+    private static func start(
+        _ bookId: Book.ID,
+        remote: any RemoteSource,
+        books: any BookRepository,
+        files: BookFileStore,
+        retry: RetryPolicy,
+        progress center: DownloadProgressCenter
+    ) async throws -> Book {
+        guard let book = try await books.book(id: bookId) else { throw DownloadError.bookNotFound }
+        if book.downloadState == .downloaded, book.localFilePath != nil, !book.isDownloadStale {
+            return book
+        }
+        guard let file = remoteFile(for: book) else { throw DownloadError.notDownloadable }
+        let job = Job(book: book, file: file, remote: remote, books: books, files: files, retry: retry)
+        return try await run(job, progress: center)
+    }
+
     @concurrent
     private static func run(_ job: Job, progress center: DownloadProgressCenter) async throws -> Book {
         let bookId = job.book.id
@@ -178,13 +194,27 @@ public actor DownloadManager {
             if let expected = job.file.size, actual != expected {
                 throw DownloadError.sizeMismatch(expected: expected, actual: actual)
             }
+            // An out-of-date copy is replaced at the same path, which the book already points at.
+            let replacesCopy = job.book.localFilePath != nil
             let path = try job.files.commitDownload(from: partial, bookId: bookId)
             // The version the download started at: if a sync moved it on meanwhile, the copy is already stale.
             let version = job.book.remoteVersion
-            let saved = try await job.books.updateBook(id: bookId) { book in
-                book.localFilePath = path
-                book.localFileVersion = version
-                book.downloadState = .downloaded
+            let books = job.books
+            let saved: Book?
+            do {
+                // Once the file is in place, record it even if the download is cancelled now: in a task of its
+                // own, because GRDB refuses to write from a cancelled task.
+                saved = try await Task {
+                    try await books.updateBook(id: bookId) { book in
+                        book.localFilePath = path
+                        book.localFileVersion = version
+                        book.downloadState = .downloaded
+                    }
+                }.value
+            } catch {
+                // Nothing points at a new file the database didn't record, so don't leave it behind (F2-B2).
+                if !replacesCopy { try? job.files.removeBook(atPath: path) }
+                throw error
             }
             guard let saved else {
                 // The book was deleted while downloading.

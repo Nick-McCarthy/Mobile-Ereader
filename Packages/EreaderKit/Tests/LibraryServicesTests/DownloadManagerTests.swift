@@ -142,6 +142,56 @@ struct DownloadManagerTests {
         #expect(await remote.downloadCount == 1)
     }
 
+    @Test("Two requests that arrive together start one download", .timeLimit(.minutes(1)))
+    func simultaneousRequestsShareOneDownload() async throws {
+        defer { cleanUp() }
+        let book = try await syncedBook()
+        await remote.holdDownloads()
+
+        // No wait between them: the second arrives while the first is still reading the book.
+        let first = Task { try await manager.download(book.id, from: remote) }
+        let second = Task { try await manager.download(book.id, from: remote) }
+        try await waitForHeldDownloads(1)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(await remote.heldDownloads == 1)
+        await remote.releaseDownloads()
+
+        let (a, b) = (try await first.value, try await second.value)
+        #expect(a.localFilePath == b.localFilePath)
+        #expect(await remote.downloadCount == 1)
+        #expect(await !manager.isDownloading(book.id))
+    }
+
+    @Test("If saving a finished download fails, its file isn't left behind")
+    func failedSaveRemovesFile() async throws {
+        defer { cleanUp() }
+        let book = try await syncedBook()
+        let books = CommitHookBooks(repositories.books) { throw SaveFailed() }
+        let manager = DownloadManager(books: books, files: files)
+
+        await #expect(throws: SaveFailed.self) { try await manager.download(book.id, from: remote) }
+        let after = try await stored(book.id)
+        #expect(after.localFilePath == nil)
+        #expect(after.downloadState == .failed)
+        #expect(!exists(files.url(forBookPath: "Books/remote/\(book.id).epub")))
+        #expect(!exists(try files.partialDownloadURL(bookId: book.id)))
+    }
+
+    @Test("Cancelling once the file is in place still records it, so no file is orphaned")
+    func cancelAtCommitKeepsFileRecorded() async throws {
+        defer { cleanUp() }
+        let book = try await syncedBook()
+        let books = CommitHookBooks(repositories.books)
+        let manager = DownloadManager(books: books, files: files)
+        books.setHook { await manager.cancel(book.id) }
+
+        let saved = try await manager.download(book.id, from: remote)
+        #expect(saved.downloadState == .downloaded)
+        let path = try #require(saved.localFilePath)
+        #expect(exists(files.url(forBookPath: path)))
+        #expect(try await stored(book.id).localFilePath == path)
+    }
+
     @Test("Progress is reported while downloading and cleared when it ends", .timeLimit(.minutes(1)))
     func progress() async throws {
         defer { cleanUp() }
@@ -235,4 +285,46 @@ struct DownloadManagerTests {
         await #expect(throws: DownloadError.notDownloadable) { try await manager.removeDownload(local.id) }
         await #expect(throws: DownloadError.bookNotFound) { try await manager.download("missing", from: remote) }
     }
+}
+
+private struct SaveFailed: Error {}
+
+/// The real repository, with a hook that runs just before the save that records a committed download.
+private final class CommitHookBooks: BookRepository, @unchecked Sendable {
+    private let inner: any BookRepository
+    private let lock = NSLock()
+    private var hook: @Sendable () async throws -> Void
+
+    init(_ inner: any BookRepository, hook: @escaping @Sendable () async throws -> Void = {}) {
+        self.inner = inner
+        self.hook = hook
+    }
+
+    func setHook(_ hook: @escaping @Sendable () async throws -> Void) {
+        lock.withLock { self.hook = hook }
+    }
+
+    func updateBook(id: Book.ID, _ change: @escaping @Sendable (inout Book) -> Void) async throws -> Book? {
+        var probe = Book(sourceKind: .dropbox, title: "", authorRaw: "")
+        change(&probe)
+        if probe.downloadState == .downloaded, probe.localFilePath != nil {
+            let hook = lock.withLock { self.hook }
+            try await hook()
+        }
+        return try await inner.updateBook(id: id, change)
+    }
+
+    func observeLibrary(_ query: LibraryQuery) -> AsyncThrowingStream<[Book], any Error> {
+        inner.observeLibrary(query)
+    }
+    func fetchLibrary(_ query: LibraryQuery) async throws -> [Book] { try await inner.fetchLibrary(query) }
+    func book(id: Book.ID) async throws -> Book? { try await inner.book(id: id) }
+    func save(_ book: Book) async throws { try await inner.save(book) }
+    func deleteBook(id: Book.ID) async throws { try await inner.deleteBook(id: id) }
+    func markOpened(id: Book.ID, at date: Date) async throws { try await inner.markOpened(id: id, at: date) }
+    func books(inSource sourceId: LibrarySource.ID) async throws -> [Book] {
+        try await inner.books(inSource: sourceId)
+    }
+    func detachedBooks(kind: SourceKind?) async throws -> [Book] { try await inner.detachedBooks(kind: kind) }
+    func applyListing(_ changes: BookListingChanges) async throws { try await inner.applyListing(changes) }
 }
