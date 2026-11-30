@@ -15,6 +15,7 @@ final class ReaderSettingsTests: XCTestCase {
         let library = app.tabBars.buttons["Library"]
         XCTAssertTrue(library.waitForExistence(timeout: 15))
         library.tap()
+        waitForSeedBooks(app)
         let tombs = app.descendants(matching: .any).matching(identifier: "library-book")
             .matching(NSPredicate(format: "label BEGINSWITH %@", "The Tombs of Atuan, ")).firstMatch
         XCTAssertTrue(tombs.waitForExistence(timeout: 15))
@@ -70,6 +71,7 @@ final class ReaderSettingsTests: XCTestCase {
         let library = app.tabBars.buttons["Library"]
         XCTAssertTrue(library.waitForExistence(timeout: 15))
         library.tap()
+        waitForSeedBooks(app)
         let tombs = app.descendants(matching: .any).matching(identifier: "library-book")
             .matching(NSPredicate(format: "label BEGINSWITH %@", "The Tombs of Atuan")).firstMatch
         openDrawer(app, from: tombs, expand: false)

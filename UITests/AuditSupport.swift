@@ -1,6 +1,18 @@
 import XCTest
 
 extension XCTestCase {
+    /// Waits (up to 15 s) until the library shows all four seed books (`-UITestSeedBooks`), then a moment more: they
+    /// arrive one by one and the grid reorders as each lands, so a tap before then can hit a cell as it moves.
+    @MainActor
+    func waitForSeedBooks(_ app: XCUIApplication, count: Int = 4) {
+        let books = app.descendants(matching: .any).matching(identifier: "library-book")
+        let deadline = Date().addingTimeInterval(15)
+        while books.count < count, Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+    }
+
     /// Runs Xcode's accessibility audit and reports every issue at once, each with its element, so one CI run
     /// says everything there is to fix (finding F-F1). Reporting from inside the handler would stop at the
     /// first issue when `continueAfterFailure` is false.
