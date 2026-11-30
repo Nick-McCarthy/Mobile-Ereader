@@ -70,10 +70,45 @@ final class SettingsStorageAboutTests: XCTestCase {
         try auditAccessibility(app)
     }
 
+    /// The rows the audit can't measure (they're pushed below the window as it grows the text,
+    /// `XCTestCase.rowsCheckedAtLargeType`) do grow with Dynamic Type: at an accessibility size each is far taller
+    /// than its 44-52 pt at the default size (A2.4).
     @MainActor
-    private func launchInSettings() -> XCUIApplication {
+    func testLowestRowsGrowWithDynamicType() throws {
+        let app = launchInSettings(textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        for label in ["Storage", "About & Privacy"] {
+            assertGrown(app, label)
+        }
+        tapFormButton(app, "About & Privacy")
+        XCTAssertTrue(app.navigationBars["About & Privacy"].waitForExistence(timeout: 10))
+        assertGrown(app, "Delete All App Data…")
+        let checked: Set = ["Storage", "About & Privacy", "Delete All App Data…"]
+        XCTAssertEqual(checked, XCTestCase.rowsCheckedAtLargeType, "Check every row the audit skips")
+    }
+
+    @MainActor
+    private func assertGrown(
+        _ app: XCUIApplication,
+        _ label: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let button = app.collectionViews.buttons[label].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "No \(label) row", file: file, line: line)
+        var swipes = 0
+        while !button.isHittable, swipes < 5 {
+            app.collectionViews.firstMatch.swipeUp()
+            swipes += 1
+        }
+        XCTAssertGreaterThan(
+            button.frame.height, 70, "\(label) didn't grow with Dynamic Type: \(button.frame)", file: file, line: line)
+    }
+
+    @MainActor
+    private func launchInSettings(textSize: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-UITestMode", "-UITestSeedBooks"]
+        if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         app.launch()
         let tab = app.tabBars.buttons["Settings"]
         XCTAssertTrue(tab.waitForExistence(timeout: 15))

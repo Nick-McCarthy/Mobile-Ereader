@@ -33,6 +33,7 @@ extension XCTestCase {
             if Self.isKnownSystemIssue(issue) { return true }
             if Self.isOffScreenLazyCell(issue, firstRow: firstRow, lowerCells: lowerCells) { return true }
             if Self.isOutsideWindow(issue, window: window) { return true }
+            if Self.isRowCheckedAtLargeType(issue) { return true }
             let element = issue.element.map { "\($0.elementType.rawValue) \"\($0.label)\" \($0.frame)" } ?? "no element"
             issues.append("\(issue.compactDescription) on \(element): \(issue.detailedDescription)")
             return true
@@ -66,6 +67,19 @@ extension XCTestCase {
         guard element.exists else { return true }
         let frame = element.frame
         return frame.isEmpty || !window.insetBy(dx: -1, dy: -1).contains(frame)
+    }
+
+    /// The lowest rows of a short form: the Dynamic Type check grows the text above them until they're pushed below
+    /// the window, the form unloads them, and the audit reports them as not supporting Dynamic Type although they
+    /// were on screen before it. Each is checked instead by
+    /// `SettingsStorageAboutTests.testLowestRowsGrowWithDynamicType`, which opens it at an accessibility text size;
+    /// add a row here only with a check there (A2.4).
+    static let rowsCheckedAtLargeType: Set<String> = ["Storage", "About & Privacy", "Delete All App Data…"]
+
+    @MainActor
+    private static func isRowCheckedAtLargeType(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
+        guard issue.auditType == .dynamicType, let element = issue.element else { return false }
+        return rowsCheckedAtLargeType.contains(element.label)
     }
 
     /// The Dynamic Type check grows the text, which pushes lower rows off screen (book cells; collection headers,
