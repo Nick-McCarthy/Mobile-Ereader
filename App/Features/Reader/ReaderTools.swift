@@ -299,12 +299,14 @@ struct ReaderProgressBar: View {
             }
             .accessibilityIdentifier("reader-progress-slider")
             HStack(alignment: .firstTextBaseline) {
+                // The chapter wraps rather than being cut off; the percentage keeps its full width.
                 if let chapter = model.currentChapterTitle {
-                    Text(verbatim: chapter).lineLimit(1)
+                    Text(verbatim: chapter)
                 }
                 Spacer(minLength: 8)
                 Text(percent(value))
                     .monospacedDigit()
+                    .fixedSize()
                     .accessibilityLabel(Text("\(percent(value)) read"))
                     .accessibilityIdentifier("reader-progress")
             }

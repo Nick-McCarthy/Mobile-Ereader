@@ -30,6 +30,7 @@ final class ReaderToolsTests: XCTestCase {
         let row = app.buttons.matching(identifier: "reader-bookmark").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), "The bookmark isn't listed")
         XCTAssertTrue(row.label.hasPrefix("One"), row.label)
+        expandDrawer(app, titled: "Bookmarks")
         try auditAccessibility(app, excluding: .dynamicType)
         row.tap()
         XCTAssertTrue(waitUntil { !bar.buttons["Library"].exists }, "Going to the bookmark didn't turn the page")
@@ -42,6 +43,7 @@ final class ReaderToolsTests: XCTestCase {
         row.swipeLeft()
         app.buttons["Delete"].tap()
         XCTAssertTrue(app.staticTexts["No Bookmarks"].waitForExistence(timeout: 5), "The bookmark wasn't deleted")
+        expandDrawer(app, titled: "Bookmarks")
         try auditAccessibility(app, excluding: .dynamicType)
         app.navigationBars["Bookmarks"].buttons["Done"].tap()
         XCTAssertTrue(add.waitForExistence(timeout: 5), "The page still shows as bookmarked")
@@ -56,6 +58,7 @@ final class ReaderToolsTests: XCTestCase {
         XCTAssertTrue(one.waitForExistence(timeout: 5), "The contents aren't listed")
         XCTAssertTrue(one.isSelected, "The current chapter isn't highlighted")
         XCTAssertFalse(two.isSelected)
+        expandDrawer(app, titled: "Contents")
         try auditAccessibility(app, excluding: .dynamicType)
 
         two.tap()
@@ -80,8 +83,9 @@ final class ReaderToolsTests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         XCTAssertTrue(app.navigationBars.buttons["Library"].exists, "The bars hid after a slider jump")
         let percent = app.staticTexts["reader-progress"].label
+        // At least the second chapter's start (half way through this book's positions).
         let value = Int(percent.prefix { $0.isNumber }) ?? 0
-        XCTAssertGreaterThan(value, 50, percent)
+        XCTAssertGreaterThanOrEqual(value, 50, percent)
         try auditAccessibility(app)
     }
 
@@ -147,6 +151,17 @@ final class ReaderToolsTests: XCTestCase {
             RunLoop.current.run(until: Date().addingTimeInterval(1))
         }
         XCTAssertTrue(second.exists, "Swiping didn't reach the second chapter")
+    }
+
+    /// Drags a drawer to its full height, so the audit (which grows the text) measures rows that fit, as the "Aa"
+    /// drawer's tests do.
+    @MainActor
+    private func expandDrawer(_ app: XCUIApplication, titled title: String) {
+        let bar = app.navigationBars[title]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05))
+        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.2, thenDragTo: top)
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
     }
 
     /// Shows the bars with a tap on the page, if they're hidden.

@@ -80,7 +80,9 @@ struct ReaderView: View {
                 } message: {
                     Text("Try again.")
                 }
-                .navigationTitle(isReading ? book.title : "")
+                // No title while reading: beside the five buttons it would be cut to a word or two (and the
+                // audit flags it as clipped). The library row, and the contents' current chapter, say where you are.
+                .navigationTitle("")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbarBackground(.visible, for: .navigationBar)
                 .toolbar(chromeVisible ? .visible : .hidden, for: .navigationBar)
