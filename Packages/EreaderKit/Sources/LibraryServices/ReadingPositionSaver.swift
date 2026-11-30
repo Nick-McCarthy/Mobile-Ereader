@@ -9,13 +9,23 @@ public actor ReadingPositionSaver {
     public let bookId: Book.ID
     private let positions: any ReadingPositionRepository
     private let delay: Duration
+    private let sleep: @Sendable (Duration) async throws -> Void
     private var pending: (locatorJSON: String, progression: Double)?
     private var timer: Task<Void, Never>?
+    /// The most recent wait, kept after it ends so tests can await its save.
+    private var latestTimer: Task<Void, Never>?
 
-    public init(bookId: Book.ID, positions: any ReadingPositionRepository, delay: Duration = .seconds(1)) {
+    /// `sleep` waits out the delay; tests pass one they release themselves, so they don't depend on timing.
+    public init(
+        bookId: Book.ID,
+        positions: any ReadingPositionRepository,
+        delay: Duration = .seconds(1),
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
         self.bookId = bookId
         self.positions = positions
         self.delay = delay
+        self.sleep = sleep
     }
 
     /// The saved location (a serialised Readium `Locator`) to reopen the book at, if any.
@@ -27,12 +37,19 @@ public actor ReadingPositionSaver {
     public func update(locatorJSON: String, progression: Double) {
         pending = (locatorJSON, progression)
         timer?.cancel()
-        let delay = delay
-        timer = Task { [weak self] in
-            try? await Task.sleep(for: delay)
+        let (delay, sleep) = (delay, sleep)
+        let task = Task { [weak self] in
+            try? await sleep(delay)
             guard !Task.isCancelled else { return }
             await self?.timerFired()
         }
+        timer = task
+        latestTimer = task
+    }
+
+    /// Waits until the latest wait has ended and, if it ran out, its save is done. For tests.
+    func settle() async {
+        await latestTimer?.value
     }
 
     /// Saves the latest location now, if it isn't saved yet.

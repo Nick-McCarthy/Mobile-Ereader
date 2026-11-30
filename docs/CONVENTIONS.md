@@ -6,7 +6,7 @@
 - Prefer value types for models (`struct Book: Codable, FetchableRecord, PersistableRecord`).
 - No force unwraps (`!`) or `try!` outside tests and static resources known at compile time.
 - Errors: typed `enum …Error: LocalizedError` per module; user-facing messages localised.
-- All user-facing strings in `Localizable.xcstrings` (English first). No hard-coded strings in views.
+- Every user-facing string is localisable (English first): `Text("…")` and other `LocalizedStringKey` initialisers, or `String(localized:)`. Use `Text(verbatim:)` or a plain `String` only for user data such as titles and authors. `Localizable.xcstrings` stays empty for now, because only Xcode's IDE extracts strings into it and this project never runs it; before translation work, fill it with `xcodebuild -exportLocalizations` in CI (A2.6, F2-E1).
 - Accessibility: every icon-only `Button` gets an `accessibilityLabel`; test with the largest Dynamic Type size.
 - Keep views small: a view file > ~200 lines should be split into subviews.
 
