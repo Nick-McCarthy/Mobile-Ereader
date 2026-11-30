@@ -93,13 +93,16 @@ final class SettingsStorageAboutTests: XCTestCase {
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
-        let button = app.collectionViews.buttons[label].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "No \(label) row", file: file, line: line)
+        // At this size the row starts below the window, and the form loads it only once it's scrolled to.
+        let form = app.collectionViews.firstMatch
+        XCTAssertTrue(form.waitForExistence(timeout: 10), "No form", file: file, line: line)
+        let button = form.buttons[label].firstMatch
         var swipes = 0
-        while !button.isHittable, swipes < 5 {
-            app.collectionViews.firstMatch.swipeUp()
+        while !(button.exists && button.isHittable), swipes < 8 {
+            form.swipeUp()
             swipes += 1
         }
+        XCTAssertTrue(button.isHittable, "No \(label) row on screen", file: file, line: line)
         XCTAssertGreaterThan(
             button.frame.height, 70, "\(label) didn't grow with Dynamic Type: \(button.frame)", file: file, line: line)
     }
