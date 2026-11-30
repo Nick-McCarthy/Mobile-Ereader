@@ -192,8 +192,8 @@ struct ReaderSectionNote: View {
     }
 }
 
-/// A setting stepped up and down, showing its value, or "Book's Own" until it's changed. VoiceOver reads the name as
-/// the label and the value as the value (the audit flags the value's text otherwise).
+/// A setting stepped up and down, showing its value, or "Book's Own" until it's changed. VoiceOver reads both (the
+/// stepper's label is "Text Size, 110%"); its buttons get the identifier plus "-Increment" and "-Decrement".
 struct ReaderStepper: View {
     let title: LocalizedStringKey
     let id: String
@@ -223,8 +223,6 @@ struct ReaderStepper: View {
         } onDecrement: {
             step(false)
         }
-        .accessibilityLabel(Text(title))
-        .accessibilityValue(valueText)
         .accessibilityIdentifier("reader-\(id)")
     }
 }

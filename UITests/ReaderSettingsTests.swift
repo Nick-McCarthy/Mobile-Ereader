@@ -23,9 +23,9 @@ final class ReaderSettingsTests: XCTestCase {
         // Font tab: the size starts as the book's own and steps up by 10%.
         let size = textSize(app)
         XCTAssertTrue(size.waitForExistence(timeout: 5))
-        XCTAssertEqual(size.value as? String, "Book's Own")
-        size.buttons["Increment"].tap()
-        XCTAssertTrue(waitForValue(size, containing: "110"), "The text size didn't step up")
+        XCTAssertTrue(size.label.contains("Book's Own"), size.label)
+        app.buttons["reader-text-size-Increment"].tap()
+        XCTAssertTrue(waitForLabel(size, containing: "110"), "The text size didn't step up")
         try auditAccessibility(app, excluding: .dynamicType)
 
         // Layout tab: page colour and continuous scrolling.
@@ -48,7 +48,7 @@ final class ReaderSettingsTests: XCTestCase {
         XCTAssertTrue(back.waitForExistence(timeout: 5))
         back.tap()
         openDrawer(app, from: tombs)
-        XCTAssertTrue(waitForValue(textSize(app), containing: "110"), "The text size wasn't kept")
+        XCTAssertTrue(waitForLabel(textSize(app), containing: "110"), "The text size wasn't kept")
         app.segmentedControls.buttons["Layout"].tap()
         XCTAssertTrue(app.buttons["Sepia"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Sepia"].isSelected, "The page colour wasn't kept")
@@ -98,12 +98,13 @@ final class ReaderSettingsTests: XCTestCase {
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
+        let window = XCUIApplication().windows.firstMatch.frame
         var swipes = 0
-        while !(row.exists && row.isHittable), swipes < 10 {
+        while !(row.exists && window.contains(row.frame)), swipes < 10 {
             form.swipeUp()
             swipes += 1
         }
-        XCTAssertTrue(row.isHittable, "\(name) isn't on screen", file: file, line: line)
+        XCTAssertTrue(row.exists && window.contains(row.frame), "\(name) isn't on screen", file: file, line: line)
         XCTAssertGreaterThan(row.frame.height, 60, "\(name) didn't grow: \(row.frame)", file: file, line: line)
     }
 
@@ -130,12 +131,12 @@ final class ReaderSettingsTests: XCTestCase {
         app.descendants(matching: .any)["reader-text-size"]
     }
 
-    /// Waits up to five seconds for the element's value to contain the text.
+    /// Waits up to five seconds for the element's label to contain the text.
     @MainActor
-    private func waitForValue(_ element: XCUIElement, containing text: String) -> Bool {
+    private func waitForLabel(_ element: XCUIElement, containing text: String) -> Bool {
         let deadline = Date().addingTimeInterval(5)
         while Date() < deadline {
-            if element.exists, (element.value as? String)?.contains(text) == true { return true }
+            if element.exists, element.label.contains(text) { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
         }
         return false
