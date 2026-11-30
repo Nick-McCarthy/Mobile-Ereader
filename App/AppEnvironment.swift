@@ -195,6 +195,8 @@ struct AppEnvironment: Sendable {
                     StoredIDSet.seriesCollapsedKey,
                     CollectionsTabMode.storageKey,
                     AuthorDisplayFormat.storageKey,
+                    ReaderPreferenceStore.storageKey,
+                    OrientationLock.storageKey,
                 ]
                 for key in keys {
                     UserDefaults.standard.removeObject(forKey: key)
