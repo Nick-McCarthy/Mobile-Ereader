@@ -78,29 +78,31 @@ struct ReaderFontSettings: View {
                     Text(option.name).tag(option.family)
                 }
             }
-            ReaderStepper("Text Size", value: model.formatted(\.fontSize)) { up in
+            ReaderStepper("Text Size", id: "text-size", value: model.formatted(\.fontSize)) { up in
                 model.step(\.fontSize, up: up)
             }
         } footer: {
             if model.isFixedLayout {
-                Text("This book has a fixed layout, like a printed page, so its text can't be changed.")
+                ReaderSectionNote("This book has a fixed layout, like a printed page, so its text can't be changed.")
             }
         }
         .disabled(model.isFixedLayout)
 
-        Section("Spacing") {
-            ReaderStepper("Line Height", value: model.formatted(\.lineHeight)) {
+        Section {
+            ReaderStepper("Line Height", id: "line-height", value: model.formatted(\.lineHeight)) {
                 model.step(\.lineHeight, up: $0)
             }
-            ReaderStepper("Letter Spacing", value: model.formatted(\.letterSpacing)) {
+            ReaderStepper("Letter Spacing", id: "letter-spacing", value: model.formatted(\.letterSpacing)) {
                 model.step(\.letterSpacing, up: $0)
             }
-            ReaderStepper("Word Spacing", value: model.formatted(\.wordSpacing)) {
+            ReaderStepper("Word Spacing", id: "word-spacing", value: model.formatted(\.wordSpacing)) {
                 model.step(\.wordSpacing, up: $0)
             }
-            ReaderStepper("Paragraph Spacing", value: model.formatted(\.paragraphSpacing)) {
+            ReaderStepper("Paragraph Spacing", id: "paragraph-spacing", value: model.formatted(\.paragraphSpacing)) {
                 model.step(\.paragraphSpacing, up: $0)
             }
+        } header: {
+            ReaderSectionNote("Spacing")
         }
         .disabled(model.isFixedLayout)
 
@@ -117,7 +119,7 @@ struct ReaderLayoutSettings: View {
     @AppStorage(OrientationLock.storageKey) private var orientation = OrientationLock.automatic
 
     var body: some View {
-        Section("Page Colour") {
+        Section {
             Picker(
                 "Page Colour",
                 selection: Binding(get: { model.pageColour }, set: { model.setPageColour($0) })
@@ -128,6 +130,8 @@ struct ReaderLayoutSettings: View {
             }
             .pickerStyle(.inline)
             .labelsHidden()
+        } header: {
+            ReaderSectionNote("Page Colour")
         }
         .disabled(model.isFixedLayout)
 
@@ -139,7 +143,7 @@ struct ReaderLayoutSettings: View {
             .disabled(!model.canScroll)
         }
 
-        Section("Alignment") {
+        Section {
             Picker(
                 "Alignment",
                 selection: Binding(get: { model.alignment }, set: { model.setAlignment($0) })
@@ -152,6 +156,8 @@ struct ReaderLayoutSettings: View {
             .labelsHidden()
             Toggle("Hyphenation", isOn: Binding(get: { model.hyphens }, set: { model.setHyphens($0) }))
                 .disabled(model.alignment == .publisher)
+        } header: {
+            ReaderSectionNote("Alignment")
         }
         .disabled(model.isFixedLayout)
 
@@ -164,35 +170,61 @@ struct ReaderLayoutSettings: View {
             .pickerStyle(.inline)
             .labelsHidden()
         } header: {
-            Text("Orientation")
+            ReaderSectionNote("Orientation")
         } footer: {
-            Text("Applies while a book is open.")
+            ReaderSectionNote("Applies while a book is open.")
         }
         .onChange(of: orientation) { _, lock in OrientationController.apply(lock) }
     }
 }
 
-/// A setting stepped up and down, showing its value, or "Book's Own" until it's changed.
+/// A section header or footer in the accessible secondary colour: the system grey falls just short of the contrast
+/// the audit asks for.
+struct ReaderSectionNote: View {
+    let text: LocalizedStringKey
+
+    init(_ text: LocalizedStringKey) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text).foregroundStyle(.secondaryText)
+    }
+}
+
+/// A setting stepped up and down, showing its value, or "Book's Own" until it's changed. VoiceOver reads the name as
+/// the label and the value as the value (the audit flags the value's text otherwise).
 struct ReaderStepper: View {
     let title: LocalizedStringKey
+    let id: String
     let value: String?
     let step: (_ up: Bool) -> Void
 
-    init(_ title: LocalizedStringKey, value: String?, step: @escaping (_ up: Bool) -> Void) {
+    init(_ title: LocalizedStringKey, id: String, value: String?, step: @escaping (_ up: Bool) -> Void) {
         self.title = title
+        self.id = id
         self.value = value
         self.step = step
     }
 
+    private var valueText: Text {
+        if let value { Text(value) } else { Text("Book's Own") }
+    }
+
     var body: some View {
         Stepper {
-            LabeledContent(title) {
-                if let value { Text(value) } else { Text("Book's Own") }
+            LabeledContent {
+                valueText
+            } label: {
+                Text(title)
             }
         } onIncrement: {
             step(true)
         } onDecrement: {
             step(false)
         }
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(valueText)
+        .accessibilityIdentifier("reader-\(id)")
     }
 }

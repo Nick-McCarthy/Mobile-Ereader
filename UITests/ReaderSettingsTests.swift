@@ -21,11 +21,11 @@ final class ReaderSettingsTests: XCTestCase {
 
         openDrawer(app, from: tombs)
         // Font tab: the size starts as the book's own and steps up by 10%.
-        let size = app.steppers.firstMatch
+        let size = textSize(app)
         XCTAssertTrue(size.waitForExistence(timeout: 5))
-        XCTAssertTrue(text(app, containing: "Book's Own").exists)
+        XCTAssertEqual(size.value as? String, "Book's Own")
         size.buttons["Increment"].tap()
-        XCTAssertTrue(text(app, containing: "110").waitForExistence(timeout: 5), "The text size didn't step up")
+        XCTAssertTrue(waitForValue(size, containing: "110"), "The text size didn't step up")
         try auditAccessibility(app, excluding: .dynamicType)
 
         // Layout tab: page colour and continuous scrolling.
@@ -48,7 +48,7 @@ final class ReaderSettingsTests: XCTestCase {
         XCTAssertTrue(back.waitForExistence(timeout: 5))
         back.tap()
         openDrawer(app, from: tombs)
-        XCTAssertTrue(text(app, containing: "110").waitForExistence(timeout: 5), "The text size wasn't kept")
+        XCTAssertTrue(waitForValue(textSize(app), containing: "110"), "The text size wasn't kept")
         app.segmentedControls.buttons["Layout"].tap()
         XCTAssertTrue(app.buttons["Sepia"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Sepia"].isSelected, "The page colour wasn't kept")
@@ -74,10 +74,10 @@ final class ReaderSettingsTests: XCTestCase {
         openDrawer(app, from: tombs, expand: false)
 
         let form = app.collectionViews.firstMatch
-        // By name: the form unloads rows scrolled away, so positions shift.
-        for name in ["Text Size", "Line Height", "Letter Spacing", "Word Spacing", "Paragraph Spacing"] {
-            let stepper = app.steppers.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-            assertGrown(stepper, in: form, name)
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        // By identifier: the form unloads rows scrolled away, so positions shift.
+        for id in ["text-size", "line-height", "letter-spacing", "word-spacing", "paragraph-spacing"] {
+            assertGrown(app.descendants(matching: .any)["reader-\(id)"], in: form, id)
         }
         assertGrown(app.buttons["Use the Book's Font Settings"], in: form, "Reset")
         // Back to the top for the tab control, then the Layout rows.
@@ -126,7 +126,18 @@ final class ReaderSettingsTests: XCTestCase {
     }
 
     @MainActor
-    private func text(_ app: XCUIApplication, containing value: String) -> XCUIElement {
-        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", value)).firstMatch
+    private func textSize(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["reader-text-size"]
+    }
+
+    /// Waits up to five seconds for the element's value to contain the text.
+    @MainActor
+    private func waitForValue(_ element: XCUIElement, containing text: String) -> Bool {
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline {
+            if element.exists, (element.value as? String)?.contains(text) == true { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        return false
     }
 }
