@@ -23,7 +23,7 @@ final class ReaderSettingsTests: XCTestCase {
         // Font tab: the size starts as the book's own and steps up by 10%.
         let size = textSize(app)
         XCTAssertTrue(size.waitForExistence(timeout: 5))
-        XCTAssertTrue(size.label.contains("Book's Own"), size.label)
+        XCTAssertEqual(size.label, "Book's Own")
         app.buttons["reader-text-size-Increment"].tap()
         XCTAssertTrue(waitForLabel(size, containing: "110"), "The text size didn't step up")
         try auditAccessibility(app, excluding: .dynamicType)
@@ -57,7 +57,8 @@ final class ReaderSettingsTests: XCTestCase {
 
     /// The audit can't measure the drawer's lower rows at large sizes: it grows the text until they're pushed out of
     /// the sheet and unloaded. So the drawer is opened at an accessibility size instead (where it opens at full
-    /// height), and every row on both tabs must be far taller than its 44 pt at the default size.
+    /// height), and every row on both tabs must be far taller than its 44 pt at the default size (each spacing's
+    /// value text, twice its 20 pt).
     @MainActor
     func testDrawerRowsGrowWithDynamicType() throws {
         let app = XCUIApplication()
@@ -75,19 +76,21 @@ final class ReaderSettingsTests: XCTestCase {
 
         let form = app.collectionViews.firstMatch
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-        // By identifier: the form unloads rows scrolled away, so positions shift.
+        // Each value's text, by identifier (the form unloads rows scrolled away, so positions shift). The stepper
+        // control itself keeps its size; the text beside it is about 20 pt tall at the default size.
         for id in ["text-size", "line-height", "letter-spacing", "word-spacing", "paragraph-spacing"] {
-            assertGrown(app.descendants(matching: .any)["reader-\(id)"], in: form, id)
+            assertGrown(app.staticTexts["reader-\(id)-value"], in: form, id, minimumHeight: 40)
         }
         assertGrown(app.buttons["Use the Book's Font Settings"], in: form, "Reset")
         // Back to the top for the tab control, then the Layout rows.
         for _ in 0..<8 where !app.segmentedControls.firstMatch.isHittable { form.swipeDown() }
         app.segmentedControls.buttons["Layout"].tap()
-        for label in ["Sepia", "Justified", "Landscape"] {
-            assertGrown(app.buttons[label], in: form, label)
-        }
+        // In order down the tab: the check only scrolls down.
+        assertGrown(app.buttons["Sepia"], in: form, "Sepia")
         assertGrown(app.switches["Continuous Scrolling"], in: form, "Continuous Scrolling")
+        assertGrown(app.buttons["Justified"], in: form, "Justified")
         assertGrown(app.switches["Hyphenation"], in: form, "Hyphenation")
+        assertGrown(app.buttons["Landscape"], in: form, "Landscape")
     }
 
     @MainActor
@@ -95,6 +98,7 @@ final class ReaderSettingsTests: XCTestCase {
         _ row: XCUIElement,
         in form: XCUIElement,
         _ name: String,
+        minimumHeight: CGFloat = 60,
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
@@ -105,7 +109,8 @@ final class ReaderSettingsTests: XCTestCase {
             swipes += 1
         }
         XCTAssertTrue(row.exists && window.contains(row.frame), "\(name) isn't on screen", file: file, line: line)
-        XCTAssertGreaterThan(row.frame.height, 60, "\(name) didn't grow: \(row.frame)", file: file, line: line)
+        XCTAssertGreaterThan(
+            row.frame.height, minimumHeight, "\(name) didn't grow: \(row.frame)", file: file, line: line)
     }
 
     /// Opens the book, then the drawer, dragged to its full height so every row is on screen.
@@ -127,8 +132,9 @@ final class ReaderSettingsTests: XCTestCase {
     }
 
     @MainActor
+    /// The text size's value, as shown beside its stepper.
     private func textSize(_ app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any)["reader-text-size"]
+        app.staticTexts["reader-text-size-value"]
     }
 
     /// Waits up to five seconds for the element's label to contain the text.

@@ -192,8 +192,9 @@ struct ReaderSectionNote: View {
     }
 }
 
-/// A setting stepped up and down, showing its value, or "Book's Own" until it's changed. VoiceOver reads both (the
-/// stepper's label is "Text Size, 110%"); its buttons get the identifier plus "-Increment" and "-Decrement".
+/// A setting stepped up and down, showing its value, or "Book's Own" until it's changed. The name and value are
+/// texts of their own beside the stepper, which VoiceOver reads as "Text Size", "110%"; the stepper's buttons get
+/// the identifier plus "-Increment" and "-Decrement".
 struct ReaderStepper: View {
     let title: LocalizedStringKey
     let id: String
@@ -212,17 +213,18 @@ struct ReaderStepper: View {
     }
 
     var body: some View {
-        Stepper {
-            LabeledContent {
-                valueText
-            } label: {
+        HStack {
+            VStack(alignment: .leading) {
                 Text(title)
+                valueText
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier("reader-\(id)-value")
             }
-        } onIncrement: {
-            step(true)
-        } onDecrement: {
-            step(false)
+            Spacer()
+            Stepper(title, onIncrement: { step(true) }, onDecrement: { step(false) })
+                .labelsHidden()
+                .accessibilityValue(valueText)
+                .accessibilityIdentifier("reader-\(id)")
         }
-        .accessibilityIdentifier("reader-\(id)")
     }
 }

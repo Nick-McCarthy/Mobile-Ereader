@@ -25,6 +25,11 @@ extension XCTestCase {
             issues = try auditIssues(app, excluding: excluded)
         }
         if !issues.isEmpty {
+            // What the audit saw, since issues without an element can't be placed otherwise.
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "Accessibility audit failure"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
             // One line: xcbeautify shows only the first line of a failure message.
             let report = "\(issues.count) accessibility issue(s): " + issues.joined(separator: " | ")
             XCTFail(report, file: file, line: line)
