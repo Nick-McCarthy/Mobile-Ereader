@@ -130,6 +130,8 @@ struct ReaderView: View {
         case .ready(let navigator):
             // Under the bars rather than beside them, so showing or hiding them never re-lays out the book.
             ReaderContainerView(navigator: navigator)
+                // A new navigator (see `ReaderModel.firstPageTimedOut`) gets a new container.
+                .id(ObjectIdentifier(navigator))
                 .ignoresSafeArea()
                 .accessibilityIdentifier("reader-content")
                 .accessibilityAction(named: chromeVisible ? "Hide Controls" : "Show Controls") {
@@ -249,13 +251,25 @@ final class ReaderModel {
     private let bookmarkStore: any BookmarkRepository
     private var bookmarkObservation: Task<Void, Never>?
     /// The book's spine and positions, read once as it opens, for the contents and the progress slider (P5.7).
-    private var readingOrder: [ReadiumShared.Link] = []
+    private var spine = SpineIndex([])
     private var positions: [Locator] = []
+    /// The book reads right to left (its spine's `page-progression-direction`, or its language), so the progress
+    /// slider runs that way too, as the pages do (P5.8).
+    private(set) var readsRightToLeft = false
     /// A jump from the progress slider keeps the bars showing until then, so the reader sees where they landed.
     private var keepChromeUntil: Date?
     private let delegate: ReaderNavigatorDelegate
     /// Arrow and space keys turn pages; taps never do, so every tap only toggles the chrome.
     private var keyboard: DirectionalNavigationAdapter?
+    /// The open book and where it opened, kept to make the navigator again if its first page never shows.
+    private var publication: Publication?
+    private var openedAt: Locator?
+    /// Waits for the first page (`firstPageTimedOut`).
+    private var firstPageWatch: Task<Void, Never>?
+    private var firstPageShown = false
+    private var navigatorRemade = false
+    /// Long enough for a long book's first chapter on a slow device; the first page normally shows within seconds.
+    private static let firstPageTimeout = Duration.seconds(15)
     /// The "Aa" drawer's settings, once the book is open.
     private(set) var preferences: ReaderPreferencesModel?
 
@@ -266,6 +280,9 @@ final class ReaderModel {
         self.progression = book.progression
         let saver = ReadingPositionSaver(bookId: book.id, positions: environment.repositories.readingPositions)
         self.delegate = ReaderNavigatorDelegate(saver: saver, progression: book.progression)
+        #if DEBUG
+            ReaderLifetimes.track(self, as: .model)
+        #endif
     }
 
     /// A tap in the book. It can come from the book's own script (audit F2-A2), which is harmless: it only shows
@@ -284,6 +301,8 @@ final class ReaderModel {
 
     /// Every location reported, including the first: what's on screen and which chapter it's in.
     private func locationChanged(_ locator: Locator, visible: ClosedRange<Double>?) {
+        firstPageShown = true
+        firstPageWatch?.cancel()
         let total = locator.locations.totalProgression ?? progression
         progression = total
         visibleProgression = visible ?? total...total
@@ -295,13 +314,15 @@ final class ReaderModel {
     }
 
     private func readingOrderIndex(of locator: Locator) -> Int? {
-        readingOrder.firstIndexWithHREF(locator.href)
+        spine.index(of: locator.href)
     }
 
     /// Stops watching the bookmarks, as the reader closes.
     func stop() {
         bookmarkObservation?.cancel()
         bookmarkObservation = nil
+        firstPageWatch?.cancel()
+        firstPageWatch = nil
     }
 
     // MARK: Bookmarks (P5.5)
@@ -433,7 +454,7 @@ final class ReaderModel {
         case .success(let opened):
             let publication = opened.publication
             contents = opened.contents
-            readingOrder = opened.readingOrder
+            spine = opened.spine
             positions = opened.positions
             let initialLocation = Self.locator(fromJSON: await delegate.saver.savedLocatorJSON())
             // The block must be ready before the navigator makes its first web view (A2.1).
@@ -443,33 +464,61 @@ final class ReaderModel {
                 state = .failed(.readerUnavailable)
                 return
             }
+            self.publication = publication
+            openedAt = initialLocation
             do {
-                // Opens with the saved text and layout settings, so the book isn't laid out twice.
-                let saved = ReaderPreferenceStore.load()
-                let navigator = try EPUBNavigatorViewController(
-                    publication: publication,
-                    initialLocation: initialLocation,
-                    config: .init(preferences: saved)
-                )
-                preferences = ReaderPreferencesModel(navigator: navigator, preferences: saved)
-                navigator.delegate = delegate
-                delegate.onTap = { [weak self] in self?.toggleChrome() }
-                delegate.onLocationChange = { [weak self] locator, visible in
-                    self?.locationChanged(locator, visible: visible)
-                }
-                delegate.onPageTurn = { [weak self] progression in self?.pageTurned(progression: progression) }
-                let keyboard = DirectionalNavigationAdapter(
-                    pointerPolicy: .init(types: []),
-                    keyboardPolicy: .init(handleArrowKeys: true, handleSpaceKey: true)
-                )
-                keyboard.bind(to: navigator)
-                self.keyboard = keyboard
-                state = .ready(navigator)
+                try showNavigator(for: publication, at: initialLocation)
                 observeBookmarks()
             } catch {
                 state = .failed(publication.isRestricted ? .drmProtected : .unreadable)
             }
         }
+    }
+
+    /// Makes Readium's navigator for the book, at a location, and shows it.
+    private func showNavigator(for publication: Publication, at location: Locator?) throws {
+        // Opens with the saved text and layout settings, so the book isn't laid out twice.
+        let saved = ReaderPreferenceStore.load()
+        let navigator = try EPUBNavigatorViewController(
+            publication: publication,
+            initialLocation: location,
+            config: .init(preferences: saved)
+        )
+        #if DEBUG
+            ReaderLifetimes.track(navigator, as: .navigator)
+        #endif
+        if case .ready(let previous) = state { previous.delegate = nil }
+        readsRightToLeft = navigator.presentation.readingProgression == .rtl
+        preferences = ReaderPreferencesModel(navigator: navigator, preferences: saved)
+        navigator.delegate = delegate
+        delegate.onTap = { [weak self] in self?.toggleChrome() }
+        delegate.onLocationChange = { [weak self] locator, visible in
+            self?.locationChanged(locator, visible: visible)
+        }
+        delegate.onPageTurn = { [weak self] progression in self?.pageTurned(progression: progression) }
+        let keyboard = DirectionalNavigationAdapter(
+            pointerPolicy: .init(types: []),
+            keyboardPolicy: .init(handleArrowKeys: true, handleSpaceKey: true)
+        )
+        keyboard.bind(to: navigator)
+        self.keyboard = keyboard
+        state = .ready(navigator)
+        firstPageWatch?.cancel()
+        firstPageWatch = Task { [weak self] in
+            try? await Task.sleep(for: Self.firstPageTimeout)
+            guard !Task.isCancelled else { return }
+            self?.firstPageTimedOut()
+        }
+    }
+
+    /// Readium shows a spinner until a page's web view says it has loaded. If the web view's process stops while the
+    /// book first opens, Readium doesn't reload it (its reload waits for the first page), and the spinner never
+    /// stops; CI saw this about once in 40 opens (P5.8). So if no page shows in time, the navigator is made again,
+    /// once.
+    private func firstPageTimedOut() {
+        guard !firstPageShown, !navigatorRemade, let publication else { return }
+        navigatorRemade = true
+        try? showNavigator(for: publication, at: openedAt)
     }
 
     /// Saves the latest location now.
@@ -482,7 +531,7 @@ final class ReaderModel {
     struct OpenedPublication {
         let publication: Publication
         let contents: [ContentsEntry]
-        let readingOrder: [ReadiumShared.Link]
+        let spine: SpineIndex
         let positions: [Locator]
     }
 
@@ -505,14 +554,17 @@ final class ReaderModel {
         switch await opener.open(asset: asset, allowUserInteraction: false) {
         case .success(let publication):
             guard !publication.isRestricted else { return .failure(.drmProtected) }
-            let readingOrder = publication.readingOrder
+            #if DEBUG
+                ReaderLifetimes.track(publication, as: .publication)
+            #endif
+            let spine = SpineIndex(publication.readingOrder)
             let toc = (try? await publication.tableOfContents().get()) ?? []
             let positions = (try? await publication.positionsByReadingOrder().get())?.flatMap { $0 } ?? []
             return .success(
                 OpenedPublication(
                     publication: publication,
-                    contents: ContentsEntry.flatten(toc, readingOrder: readingOrder),
-                    readingOrder: readingOrder,
+                    contents: ContentsEntry.flatten(toc, spine: spine),
+                    spine: spine,
                     positions: positions
                 )
             )

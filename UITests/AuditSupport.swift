@@ -31,10 +31,13 @@ extension XCTestCase {
         file: StaticString = #filePath,
         line: UInt = #line
     ) throws {
+        // Up to three passes, 2 s apart: an issue that clears was the audit catching the screen mid-change.
         var issues = try auditIssues(app, excluding: excluded)
-        if !issues.isEmpty {
+        var passes = 1
+        while !issues.isEmpty, passes < 3 {
             RunLoop.current.run(until: Date().addingTimeInterval(2))
             issues = try auditIssues(app, excluding: excluded)
+            passes += 1
         }
         if !issues.isEmpty {
             // What the audit saw, since issues without an element can't be placed otherwise.
