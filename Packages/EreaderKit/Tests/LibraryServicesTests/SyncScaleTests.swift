@@ -35,7 +35,7 @@ struct SyncScaleTests {
         // One book's bytes for every file: the fake keeps them in memory, and shared bytes keep that small.
         let book = try await EPUBBytes.make(title: "Scale", author: "Writer, A.", cover: try Self.png(1_200, 1_800))
         for n in 0..<Self.bookCount {
-            await remote.putFile("Shelf \(n % 20)/Book \(n).epub", data: book)
+            await remote.putFile("/Books/Shelf \(n % 20)/Book \(n).epub", data: book)
         }
         let engine = SyncEngine(
             books: repositories.books,

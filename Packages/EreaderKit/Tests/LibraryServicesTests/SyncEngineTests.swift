@@ -77,7 +77,7 @@ struct SyncEngineTests {
     func offline() async throws {
         defer { cleanUp() }
         let (target, remote) = try await link()
-        await remote.putFile("a.epub", data: try await EPUBBytes.make(title: "Alpha"))
+        await remote.putFile("/Books/a.epub", data: try await EPUBBytes.make(title: "Alpha"))
         try await sync(target)
         let before = try await repositories.sources.source(id: target.source.id)
 
