@@ -45,7 +45,8 @@ public enum BookOpenError: Error, Equatable, Sendable {
         }
     }
 
-    private static let offlineCodes: Set<URLError.Code> = [
+    /// The URL errors that mean there's no connection. Sync's *You're offline* message uses them too (P6.3).
+    static let offlineCodes: Set<URLError.Code> = [
         .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .internationalRoamingOff,
         .cannotFindHost, .cannotConnectToHost, .timedOut,
     ]

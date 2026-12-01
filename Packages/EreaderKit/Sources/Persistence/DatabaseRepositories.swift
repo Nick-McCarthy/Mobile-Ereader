@@ -46,6 +46,14 @@ public struct DatabaseBookRepository: BookRepository {
         try await database.writer.write { db in try book.save(db) }
     }
 
+    public func save(_ books: [Book]) async throws {
+        try await database.writer.write { db in
+            for book in books {
+                try book.save(db)
+            }
+        }
+    }
+
     public func deleteBook(id: Book.ID) async throws {
         try await database.writer.write { db in _ = try Book.deleteOne(db, key: id) }
     }
@@ -575,10 +583,16 @@ extension AppDatabase {
         _ fetch: @escaping @Sendable (Database) throws -> Value
     ) -> AsyncThrowingStream<Value, any Error> {
         let reader = writer
-        return AsyncThrowingStream { continuation in
+        // Only the newest value is kept for a consumer that is still busy with the last one: during a sync, each
+        // book is its own transaction, and a 5 000-book library shouldn't queue a full list per book (P6.2).
+        return AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let task = Task {
                 do {
-                    for try await value in ValueObservation.tracking(fetch).values(in: reader) {
+                    let values = ValueObservation.tracking(fetch).values(
+                        in: reader,
+                        bufferingPolicy: .bufferingNewest(1)
+                    )
+                    for try await value in values {
                         continuation.yield(value)
                     }
                     continuation.finish()

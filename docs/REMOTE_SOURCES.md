@@ -112,6 +112,7 @@ As implemented (P2.1, `RemoteSources/RemoteSource.swift`):
   - `download` does a coordinated `.withoutChanges` read on its own queue and copies the file.
   - If the file wasn't on the device before, it is evicted again afterwards.
   - Progress is reported only as 0 and 1.
+  - Offline, a coordinated read of a file that isn't on the device waits for iCloud indefinitely. Cancelling the download (tapping the book again) cancels the coordinator, so the wait ends with `CancellationError` (P6.3).
 - Tests run against a temporary folder tree with placeholder names (`RemoteSourcesTests/FilesRemoteSourceTests`).
 
 ### Linking in the app (P2.8, `LibraryServices/BookSources.swift`)
@@ -153,6 +154,7 @@ Triggered by **Sync Now** in Settings (and pull-to-refresh in the library; `BGAp
 ### Robustness
 - Exponential backoff with jitter on `429` / `503` / provider rate-limit errors. Honour `Retry-After`.
 - On `401`: refresh once, retry once, then mark the source *needs re-link* and show a prompt.
+- Offline (P6.3): a listing that fails with a no-connection `URLError` (the codes `BookOpener` reads as *You're Offline*) isn't retried. The source's `lastSyncError` says "You're offline. Sync again when you're connected.", and the library and cursor stay as they were (`SyncEngineTests.offline`).
 - All endpoints are HTTPS (`*.dropboxapi.com`, `*.dropbox.com`, `graph.microsoft.com`, `login.microsoftonline.com`, OneDrive download hosts), so there are no ATS exceptions.
 
 ## Downloading a book (tap in library)

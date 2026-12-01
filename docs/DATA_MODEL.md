@@ -105,12 +105,12 @@ Feature code reads and writes through the protocols in `Persistence/Repositories
 
 | Protocol | Covers |
 |---|---|
-| `BookRepository` | Library list (`LibraryQuery`: sort, direction, search), get/save/delete one book, `markOpened` |
+| `BookRepository` | Library list (`LibraryQuery`: sort, direction, search), get/save/delete one book, save many in one transaction (`save(_: [Book])`, P6.2), `markOpened` |
 | `CollectionRepository` | Collections in user order, books in a collection, memberships for the library's collections view (`observeMemberships`), every collection with its books for the Collections tab (`observeShelves`), create/rename/delete/reorder, add/remove books |
 | `SeriesRepository` | Series by name, entries (numbered first, then by title), every series with its entries for the Collections tab (`observeShelves`), a book's series, create/rename/delete, `findOrCreateSeries` (ignoring case), `setSeries` (one series per book) |
 | `BookmarkRepository` | A book's bookmarks in reading order, add/delete |
 | `ReadingPositionRepository` | Get/save the last position; saving also updates `book.progression` in the same transaction |
 
-- Every `observe…` method returns an `AsyncThrowingStream` backed by GRDB `ValueObservation`: the current value first, then a new value after each commit that touches the tables it read. Cancelling the consuming task stops the observation.
+- Every `observe…` method returns an `AsyncThrowingStream` backed by GRDB `ValueObservation`: the current value first, then a new value after each commit that touches the tables it read. Cancelling the consuming task stops the observation. Since P6.2 only the newest value waits for a consumer that is still busy (`bufferingNewest(1)`): a sync saves each book in its own transaction, and a 5 000-book library shouldn't queue a full list per book.
 - Search uses `FTS5Pattern(matchingAllPrefixesIn:)`, so every word must prefix-match somewhere in title, author, series, or collection names. Text that yields no searchable words returns no books; blank text returns all books.
 - Collection and series names are trimmed. Empty names throw `RepositoryError.emptyName`; names that clash ignoring case throw `RepositoryError.duplicateName`.
