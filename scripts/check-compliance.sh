@@ -64,6 +64,16 @@ check_api DiskSpace 'volumeAvailableCapacity|volumeTotalCapacity|systemFreeSize|
 check_api ActiveKeyboards 'activeInputModes'
 check_api UserDefaults 'UserDefaults|@AppStorage'
 
+# Logging: the app logs nothing today. Any print, NSLog, or os_log/Logger use has to be reviewed against
+# docs/SECURITY_AND_APP_STORE.md (no tokens or URLs with them; private titles, file names, paths, and account
+# labels), so it fails here until this check is updated with it (P6.1).
+if grep -rnE '(^|[^A-Za-z_.])(print|debugPrint|dump|NSLog|os_log)\(|Logger\(|import os(\.log)?$|privacy: *\.public' \
+    App Packages/EreaderKit/Sources --include='*.swift'; then
+    fail "sources log; review each log line against the logging rules, then update this check"
+else
+    pass "no logging in app or package sources"
+fi
+
 # Built bundle, when given.
 if [ $# -ge 1 ]; then
     APP="$1"

@@ -41,7 +41,8 @@ public enum EPUBMetadataReader {
             "metadata-\(UUID().uuidString)",
             isDirectory: true
         )
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        // The book's copy inherits the directory's protection class.
+        try FileProtection.createDirectory(at: directory)
         defer { try? FileManager.default.removeItem(at: directory) }
         let file = directory.appendingPathComponent("book.epub")
         try await fallbackDownload(file)

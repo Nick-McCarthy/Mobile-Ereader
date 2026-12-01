@@ -448,7 +448,8 @@ public actor SyncEngine {
             "sync-\(UUID().uuidString)",
             isDirectory: true
         )
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        // The book's copy inherits the directory's protection class.
+        try FileProtection.createDirectory(at: directory)
         defer { try? FileManager.default.removeItem(at: directory) }
         let copy = directory.appendingPathComponent("book.epub")
         try await remote.download(file, to: copy, progress: { _ in })

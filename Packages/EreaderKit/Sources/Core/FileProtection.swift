@@ -20,6 +20,13 @@ public enum FileProtection {
         )
     }
 
+    /// Sets the protection class on each of `urls` that exists, such as a database's `-wal` and `-shm` files.
+    public static func applyIfPresent(to urls: [URL]) throws {
+        for url in urls where FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
+            try apply(to: url)
+        }
+    }
+
     /// Sets the protection class on an existing file.
     public static func apply(to url: URL) throws {
         #if os(iOS)

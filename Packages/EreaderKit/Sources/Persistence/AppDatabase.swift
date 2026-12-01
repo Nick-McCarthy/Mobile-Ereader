@@ -39,7 +39,14 @@ public struct AppDatabase: Sendable {
     public static func onDisk(at url: URL) throws -> AppDatabase {
         try FileProtection.createDirectory(at: url.deletingLastPathComponent())
         let pool = try DatabasePool(path: url.path(percentEncoded: false), configuration: makeConfiguration())
-        try FileProtection.apply(to: url)
+        // The write-ahead log and shared-memory files hold rows too, and are created in a directory (Application
+        // Support) that already existed, so they don't inherit a class from it (P6.1).
+        let path = url.path(percentEncoded: false)
+        try FileProtection.applyIfPresent(to: [
+            url,
+            URL(filePath: path + "-wal"),
+            URL(filePath: path + "-shm"),
+        ])
         return try AppDatabase(pool)
     }
 

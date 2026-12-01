@@ -60,6 +60,7 @@ EPUBs are untrusted input.
 - Caps (`EPUBLimits`, defaults): 10,000 entries; 10 MB per entry read; 20 MB total read per book; entries over 1 MB may not inflate more than 100× their compressed size (zip-bomb guard); XML depth 64; cover images over 50 megapixels are skipped. Declared sizes are checked first and the real inflated output is counted too, since headers can lie.
 - Use `XMLParser` with `shouldResolveExternalEntities = false`. Documents that declare entities are rejected outright, which also blocks entity-expansion ("billion laughs") attacks. The parser delegate aborts on any internal, external, or unparsed entity declaration, whatever the encoding (UTF-16 included); a byte search for UTF-8 `<!ENTITY` is only a fast path (audit A1.4).
 - A malformed book must never crash sync — record it with placeholders and a `parseError` note.
+- Fuzzed (P6.1): `EPUBFuzzTests` reads hundreds of damaged copies of a valid book, locally and through the remote ZIP reader, plus damaged XML and `container.xml`, with fixed seeds so a failure repeats. Each must be read or refused with an error.
 
 ## Author name normalisation
 Concept requirement: books store authors as either `"Last, First"` or `"First Last"`; the user wants a single uniform display format.
