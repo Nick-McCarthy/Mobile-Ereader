@@ -119,7 +119,9 @@ final class ReaderQATests: XCTestCase {
         XCTAssertTrue(app.buttons["Chapter 1"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Chapter 1"].isSelected, "The current chapter isn't its own entry")
         XCTAssertTrue(app.buttons["Collapse Part 1"].exists, "The current part isn't expanded")
-        XCTAssertTrue(app.buttons["Expand Part 2"].exists, "Other parts aren't collapsed")
+        // Part 2 follows Part 1's ten chapters: at full height its row is loaded.
+        expandDrawer(app, titled: "Contents")
+        XCTAssertTrue(app.buttons["Expand Part 2"].waitForExistence(timeout: 5), "Other parts aren't collapsed")
         XCTAssertFalse(app.buttons["Section 1"].exists, "The sections should have been dropped")
         app.navigationBars["Contents"].buttons["Done"].tap()
 
@@ -192,13 +194,25 @@ final class ReaderQATests: XCTestCase {
         return app
     }
 
-    /// The progress slider's value, "42%, Chapter Two", with the bars shown first.
+    /// The progress slider's value, "42%, Chapter Two", with the bars shown first. Without the direction isolates
+    /// (U+2066–U+2069) that the formatted value puts around a right-to-left title.
     @MainActor
     private func location(_ app: XCUIApplication) -> String {
         showBars(app)
         let slider = app.sliders["reader-progress-slider"]
         guard slider.waitForExistence(timeout: 5) else { return "" }
-        return slider.value as? String ?? ""
+        let value = slider.value as? String ?? ""
+        return String(value.unicodeScalars.filter { !(0x2066...0x2069).contains($0.value) }.map(Character.init))
+    }
+
+    /// Drags a drawer to its full height, so rows further down are loaded.
+    @MainActor
+    private func expandDrawer(_ app: XCUIApplication, titled title: String) {
+        let bar = app.navigationBars[title]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05))
+        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.2, thenDragTo: top)
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
     }
 
     @MainActor

@@ -154,11 +154,12 @@ jobs:
             mkdir -p build/screenshots
             xcrun xcresulttool export attachments \
               --path build/Ereader.xcresult --output-path build/screenshots
-            # Rename "<uuid>.png" to the attachment name, e.g. "Library tab.png".
+            # Rename "<uuid>.png" to the attachment name, e.g. "Library tab.png", without the characters an
+            # artifact path can't hold (a failure's "Debug description for \"Chapter One\" StaticText" has quotes).
             cd build/screenshots
             jq -r '.[].attachments[] | [.exportedFileName,
                 (.suggestedHumanReadableName | sub("_[0-9]+_[0-9A-Fa-f-]+\\.png$"; ".png"))] | @tsv' manifest.json |
-              while IFS=$'\t' read -r from to; do mv -- "$from" "$to"; done
+              while IFS=$'\t' read -r from to; do mv -- "$from" "$(printf '%s' "$to" | tr -d '":<>|*?\r\n')"; done
           fi
 
       - name: Upload screenshots
