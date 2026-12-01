@@ -197,13 +197,17 @@ final class ReaderQATests: XCTestCase {
         return app
     }
 
-    /// The progress slider, with the bars shown first: after a jump Readium can report the page once more, which
-    /// hides them.
+    /// The progress slider, once the bars have stayed up for a second: after a page turn or a jump Readium can report
+    /// the page once more, a moment later, which hides them again.
     @MainActor
     private func progressSlider(_ app: XCUIApplication) -> XCUIElement {
-        showBars(app)
         let slider = app.sliders["reader-progress-slider"]
-        XCTAssertTrue(slider.waitForExistence(timeout: 5), "The progress slider isn't showing")
+        for _ in 0..<4 {
+            showBars(app)
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            if slider.exists { return slider }
+        }
+        XCTFail("The progress slider didn't stay showing")
         return slider
     }
 
