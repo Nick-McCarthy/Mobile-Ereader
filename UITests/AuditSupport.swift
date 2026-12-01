@@ -31,8 +31,7 @@ extension XCTestCase {
         file: StaticString = #filePath,
         line: UInt = #line
     ) throws {
-        // Up to three passes, 2 s apart: an issue that clears was the audit catching the screen mid-change (P5.8:
-        // a contrast report on an unnamed node of the custom page colour section, on a screen that had passed).
+        // Up to three passes, 2 s apart: an issue that clears was the audit catching the screen mid-change.
         var issues = try auditIssues(app, excluding: excluded)
         var passes = 1
         while !issues.isEmpty, passes < 3 {
