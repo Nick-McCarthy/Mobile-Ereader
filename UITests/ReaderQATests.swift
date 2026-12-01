@@ -183,11 +183,14 @@ final class ReaderQATests: XCTestCase {
             .matching(NSPredicate(format: "label BEGINSWITH %@", "The Tombs of Atuan")).firstMatch
         XCTAssertTrue(book.waitForExistence(timeout: 15))
         book.tap()
+        // Up to 45 s: on CI the first page sometimes never shows, and the reader makes its navigator again after
+        // 15 s (`ReaderModel.firstPageTimedOut`).
         let text = app.webViews.staticTexts.matching(NSPredicate(format: "label == %@", firstText)).firstMatch
-        XCTAssertTrue(text.waitForExistence(timeout: 30), "The book didn't open")
-        showBars(app)
-        // The first location report, which tells the reader which page is on screen.
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        XCTAssertTrue(text.waitForExistence(timeout: 45), "The book didn't open")
+        // Then the first location report, which tells the reader which page is on screen: until then the bar shows
+        // the library's 42%. Every QA book opens at its start.
+        let reported = waitUntil(timeout: 30) { location(app).hasPrefix("0%") }
+        XCTAssertTrue(reported, "The reader didn't report the first page: \(location(app))")
     }
 
     @MainActor

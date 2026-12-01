@@ -91,16 +91,17 @@ struct AppEnvironment: Sendable {
         _ = try? await tokenCleanup?.run()
         _ = try? await detachedBookCheck.run()
         for book in uiTestSeedBooks {
-            try? await repositories.books.save(book)
-            // A small real EPUB, so the downloaded book opens in the reader (or a test's variant of it).
+            // A small real EPUB, so the downloaded book opens in the reader (or a test's variant of it). Written
+            // whole before the book is listed, so a test can't open it half written (P5.8's books are megabytes).
             if let path = book.localFilePath, let uiTestBookFile {
                 let url = files.url(forBookPath: path)
                 try? FileManager.default.createDirectory(
                     at: url.deletingLastPathComponent(),
                     withIntermediateDirectories: true
                 )
-                try? uiTestBookFile.write(to: url)
+                try? uiTestBookFile.write(to: url, options: .atomic)
             }
+            try? await repositories.books.save(book)
         }
         if !uiTestSeedBooks.isEmpty {
             await seedUITestCollections()
