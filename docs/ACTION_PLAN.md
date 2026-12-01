@@ -149,7 +149,8 @@ Spec: [`READER.md`](READER.md).
 
 ## Phase 6 — Hardening & release
 
-- [ ] **P6.1 Security review** against every item in [`SECURITY_AND_APP_STORE.md`](SECURITY_AND_APP_STORE.md); parser fuzzing; log audit.
+- [x] **P6.1 Security review** against every item in [`SECURITY_AND_APP_STORE.md`](SECURITY_AND_APP_STORE.md); parser fuzzing; log audit.
+  *Status:* done. Each platform-security item was checked against the code and its notes added to the checklist. Fixed: Data Protection on cover thumbnails, the database's `-wal` and `-shm` files, and temporary book copies. Added `EPUBFuzzTests` and a CI check that fails on any logging. The unlink no-write tests and the read-only scopes are left for the Dropbox and OneDrive adapters (P2.5, P2.6); the App Store items belong to P6.5 and the release gate to P6.6.
 - [ ] **P6.2 Performance** — library with 5 000 books scrolls at 60/120 fps; sync of 1 000 books completes without memory spikes; cold launch < 1 s on recent devices.
 - [ ] **P6.3 Offline behaviour** — downloaded books fully usable in airplane mode; clear messaging for undownloaded ones.
 - [ ] **P6.4 Provider approvals** — apply for Dropbox production status; complete Microsoft publisher verification. Both are free. See [`SECURITY_AND_APP_STORE.md`](SECURITY_AND_APP_STORE.md#provider-requirements).

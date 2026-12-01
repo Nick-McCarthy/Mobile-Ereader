@@ -104,8 +104,11 @@ public struct BookFileStore: Sendable {
     /// Writes a cover thumbnail to `Caches/Covers/<bookId>.jpg` and returns the stored path.
     public func saveCover(_ jpeg: Data, bookId: String) throws -> String {
         let path = "\(try Self.safeFileName(bookId)).jpg"
-        try FileManager.default.createDirectory(at: coversDirectory, withIntermediateDirectories: true)
-        try jpeg.write(to: url(forCoverPath: path), options: .atomic)
+        try FileProtection.createDirectory(at: coversDirectory)
+        let file = url(forCoverPath: path)
+        // An atomic write replaces the file, so the protection class is set again afterwards (P6.1).
+        try jpeg.write(to: file, options: .atomic)
+        try FileProtection.apply(to: file)
         return path
     }
 
