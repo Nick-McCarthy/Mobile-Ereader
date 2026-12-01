@@ -154,8 +154,10 @@ final class ReaderQATests: XCTestCase {
         }
         let counts = app.staticTexts["reader-lifetimes"]
         XCTAssertTrue(counts.waitForExistence(timeout: 5))
-        let freed = "Alive: 0 models, 0 navigators, 0 publications. Made: 3, 3, 3."
-        let allFreed = waitUntil(timeout: 15) { counts.label == freed }
+        // Three models and publications; at least three navigators (the reader makes one again if the first
+        // page doesn't show in time).
+        let freed = "Alive: 0 models, 0 navigators, 0 publications. Made: 3, "
+        let allFreed = waitUntil(timeout: 15) { counts.label.hasPrefix(freed) && counts.label.hasSuffix(", 3.") }
         XCTAssertTrue(allFreed, "Something is still alive: \(counts.label)")
     }
 
