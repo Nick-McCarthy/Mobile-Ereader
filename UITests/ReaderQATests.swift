@@ -48,7 +48,7 @@ final class ReaderQATests: XCTestCase {
         swipe(app, towardsLeft: true)
         XCTAssertTrue(waitForLocation(app, containing: "Page 2"), "A swipe didn't turn the page")
 
-        app.sliders["reader-progress-slider"].adjust(toNormalizedSliderPosition: 0.95)
+        progressSlider(app).adjust(toNormalizedSliderPosition: 0.95)
         XCTAssertTrue(waitForLocation(app, containing: "Page 5"), "The slider didn't go to the last page")
 
         app.navigationBars.buttons["Contents"].tap()
@@ -92,7 +92,7 @@ final class ReaderQATests: XCTestCase {
         app.buttons[first].tap()
         XCTAssertTrue(waitForLocation(app, containing: first), "Contents didn't go back to the start")
         XCTAssertEqual(percentRead(app), 0)
-        let slider = app.sliders["reader-progress-slider"]
+        let slider = progressSlider(app)
         let thumb = slider.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
             .withOffset(CGVector(dx: slider.frame.width - 14, dy: 0))
         let left = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5))
@@ -105,7 +105,7 @@ final class ReaderQATests: XCTestCase {
     func testPictureBookShowsItsPictures() throws {
         let app = openBook("images", firstText: "Plates 1")
         XCTAssertTrue(app.webViews.images["Plate 1"].waitForExistence(timeout: 10), "The first picture isn't shown")
-        app.sliders["reader-progress-slider"].adjust(toNormalizedSliderPosition: 0.97)
+        progressSlider(app).adjust(toNormalizedSliderPosition: 0.97)
         XCTAssertTrue(waitForLocation(app, containing: "Plates 10"), "The slider didn't reach the last chapter")
         XCTAssertTrue(app.webViews.images["Plate 20"].waitForExistence(timeout: 10), "The last picture isn't shown")
     }
@@ -125,13 +125,13 @@ final class ReaderQATests: XCTestCase {
         XCTAssertFalse(app.buttons["Section 1"].exists, "The sections should have been dropped")
         app.navigationBars["Contents"].buttons["Done"].tap()
 
-        app.sliders["reader-progress-slider"].adjust(toNormalizedSliderPosition: 0.5)
+        progressSlider(app).adjust(toNormalizedSliderPosition: 0.5)
         // XCUITest's slider adjustment isn't exact (it landed at 53% once), so anywhere near the middle.
         let halfWay = waitUntil(timeout: 15) { (160...240).contains(chapterNumber(location(app)) ?? 0) }
         XCTAssertTrue(halfWay, "The slider didn't go half way: \(location(app))")
 
         // The end of the book is listed, highlighted, and scrolled to.
-        app.sliders["reader-progress-slider"].adjust(toNormalizedSliderPosition: 1)
+        progressSlider(app).adjust(toNormalizedSliderPosition: 1)
         XCTAssertTrue(waitForLocation(app, containing: "Chapter 400"), "The slider didn't reach the end")
         app.navigationBars.buttons["Contents"].tap()
         let last = app.buttons["Chapter 400"]
@@ -195,6 +195,16 @@ final class ReaderQATests: XCTestCase {
         let app = launch(book)
         openSeedBook(app, firstText: firstText)
         return app
+    }
+
+    /// The progress slider, with the bars shown first: after a jump Readium can report the page once more, which
+    /// hides them.
+    @MainActor
+    private func progressSlider(_ app: XCUIApplication) -> XCUIElement {
+        showBars(app)
+        let slider = app.sliders["reader-progress-slider"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 5), "The progress slider isn't showing")
+        return slider
     }
 
     /// The progress slider's value, "42%, Chapter Two", with the bars shown first. Without the direction isolates
