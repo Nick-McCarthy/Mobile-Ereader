@@ -379,9 +379,10 @@ struct DropboxRemoteSourceTests {
     @Test("Non-ASCII in the Dropbox-API-Arg header is escaped")
     func headerIsASCII() throws {
         let json = try DropboxRemoteSource.headerJSON(["path": "/Bücher/Ωmega.epub"])
-        #expect(json.unicodeScalars.allSatisfy(\.isASCII))
-        #expect(json.contains(#"ü"#))
-        #expect(json.contains(#"Ω"#))
+        let isASCII = json.unicodeScalars.allSatisfy { $0.isASCII }
+        #expect(isASCII)
+        #expect(json.contains(#"\u00fc"#))
+        #expect(json.contains(#"\u03a9"#))
     }
 
     @Test("download() writes the whole file")
