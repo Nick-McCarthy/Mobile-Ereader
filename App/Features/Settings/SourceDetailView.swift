@@ -5,8 +5,9 @@ import RemoteSources
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// A linked source: its folder and sync state, *Sync This Source*, *Change Folder*, and *Unlink* with a
-/// confirmation that states the outcome. See docs/UI_SPEC.md#settings and docs/REMOTE_SOURCES.md.
+/// A linked source: its folder and sync state, *Sync This Source*, *Change Folder*, *Sign In Again* (Dropbox and
+/// OneDrive, after they lost access), and *Unlink* with a confirmation that states the outcome.
+/// See docs/UI_SPEC.md#settings and docs/REMOTE_SOURCES.md.
 struct SourceDetailView: View {
     let sourceId: LibrarySource.ID
     @Environment(\.appEnvironment) private var environment
@@ -14,6 +15,9 @@ struct SourceDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var source: LibrarySource?
     @State private var pickingFolder = false
+    /// The Dropbox or OneDrive folder browser, for *Change Folder*.
+    @State private var browsingFolders = false
+    @State private var signingIn = false
     @State private var unlinkPreview: UnlinkPreview?
     @State private var errorMessage: String?
 
@@ -29,6 +33,19 @@ struct SourceDetailView: View {
         .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
             guard case .success(let url) = result else { return }
             Task { await changeFolder(to: url) }
+        }
+        .sheet(isPresented: $browsingFolders) {
+            if let source, let remote = environment?.bookSources.remote(for: source) {
+                RemoteFolderBrowser(
+                    kind: source.kind,
+                    remote: remote,
+                    onChoose: { folder in
+                        browsingFolders = false
+                        Task { await changeFolder(to: folder) }
+                    },
+                    onCancel: { browsingFolders = false }
+                )
+            }
         }
         .confirmationDialog(
             "Unlink \(source?.kind.serviceName ?? "")?",
@@ -89,8 +106,11 @@ struct SourceDetailView: View {
             }
         } footer: {
             switch source.status {
-            case .needsRelink:
+            case .needsRelink where source.kind == .iCloud:
                 Text("The app lost access to this folder. Choose it again to keep syncing.")
+                    .foregroundStyle(.secondaryText)
+            case .needsRelink:
+                Text("The app lost access to \(source.kind.serviceName). Sign in again to keep syncing.")
                     .foregroundStyle(.secondaryText)
             case .error:
                 Text(source.lastSyncError ?? String(localized: "The last sync didn't finish."))
@@ -114,10 +134,25 @@ struct SourceDetailView: View {
                     Task { await sync.sync(only: source.id) }
                 }
             }
-            Button(source.status == .needsRelink ? LocalizedStringKey("Choose Folder Again…") : "Change Folder…") {
-                pickingFolder = true
+            if source.kind == .iCloud {
+                Button(
+                    source.status == .needsRelink ? LocalizedStringKey("Choose Folder Again…") : "Change Folder…"
+                ) {
+                    pickingFolder = true
+                }
+                .disabled(sync.isSyncing)
+            } else {
+                if source.status == .needsRelink {
+                    Button("Sign In Again…") {
+                        Task { await signInAgain(source) }
+                    }
+                    .disabled(sync.isSyncing || signingIn)
+                }
+                Button("Change Folder…") {
+                    browsingFolders = true
+                }
+                .disabled(sync.isSyncing || signingIn)
             }
-            .disabled(sync.isSyncing)
         }
         Section {
             Button("Unlink…", role: .destructive) {
@@ -135,6 +170,33 @@ struct SourceDetailView: View {
             await sync.sync(only: sourceId)
         } catch {
             errorMessage = String(localized: "Choose a folder you can open in the Files app, then try again.")
+        }
+    }
+
+    private func changeFolder(to folder: RemoteFolder) async {
+        guard let environment else { return }
+        do {
+            try await environment.bookSources.changeFolder(of: sourceId, to: folder)
+            await sync.sync(only: sourceId)
+        } catch {
+            errorMessage = String(localized: "The folder couldn't be changed. Try again.")
+        }
+    }
+
+    /// Signs in to Dropbox or OneDrive again, keeping the folder, then syncs (which clears *Needs Attention*).
+    private func signInAgain(_ source: LibrarySource) async {
+        guard let environment else { return }
+        signingIn = true
+        defer { signingIn = false }
+        do {
+            try await environment.bookSources.signInAgain(source)
+            await sync.sync(only: sourceId)
+        } catch RemoteSourceError.cancelled {
+            // The user closed the sign-in page.
+        } catch {
+            errorMessage = String(
+                localized: "Couldn't sign in to \(source.kind.serviceName). Check your connection and try again."
+            )
         }
     }
 

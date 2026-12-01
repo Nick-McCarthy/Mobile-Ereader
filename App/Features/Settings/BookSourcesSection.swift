@@ -1,6 +1,7 @@
 import Core
 import LibraryServices
 import Persistence
+import RemoteSources
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -41,6 +42,10 @@ struct BookSourcesSection: View {
     @Environment(\.appEnvironment) private var environment
     @Environment(SyncCoordinator.self) private var sync
     @State private var pickingFolder = false
+    /// Dropbox or OneDrive while its sign-in page is up.
+    @State private var signingIn: SourceKind?
+    /// Signed in to Dropbox or OneDrive; choosing the folder.
+    @State private var pendingLink: PendingLink?
     @State private var errorMessage: String?
 
     var body: some View {
@@ -68,6 +73,14 @@ struct BookSourcesSection: View {
             guard case .success(let url) = result else { return }
             Task { await link(url) }
         }
+        .sheet(item: $pendingLink) { pending in
+            RemoteFolderBrowser(
+                kind: pending.kind,
+                remote: pending.remote,
+                onChoose: { folder in finishLinking(pending, folder: folder) },
+                onCancel: { cancelLinking(pending) }
+            )
+        }
         .alert(
             "Couldn't Link Folder",
             isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
@@ -84,13 +97,20 @@ struct BookSourcesSection: View {
             NavigationLink(value: SourceRoute(id: source.id)) {
                 SourceRow(kind: kind, source: source, progress: sync.progress[source.id])
             }
-        } else if BookSources.isAvailable(kind) {
+        } else if environment?.bookSources.isAvailable(kind) == true {
             Button {
-                pickingFolder = true
+                if kind == .iCloud {
+                    pickingFolder = true
+                } else {
+                    Task { await signIn(to: kind) }
+                }
             } label: {
-                SourceRow(kind: kind, source: nil, progress: nil)
+                SourceRow(kind: kind, source: nil, progress: nil, signingIn: signingIn == kind)
             }
-            .accessibilityHint("Choose a folder of books to link")
+            .disabled(signingIn != nil)
+            .accessibilityHint(
+                kind == .iCloud ? "Choose a folder of books to link" : "Sign in, then choose a folder of books"
+            )
         } else {
             SourceRow(kind: kind, source: nil, progress: nil, available: false)
         }
@@ -101,7 +121,7 @@ struct BookSourcesSection: View {
         if sync.isSyncing {
             Button("Cancel Sync", role: .destructive) { sync.cancel() }
                 .foregroundStyle(.accessibleDestructive)
-        } else if sources.contains(where: { BookSources.isAvailable($0.kind) }) {
+        } else if sources.contains(where: { environment?.bookSources.isAvailable($0.kind) == true }) {
             // Hidden rather than disabled when nothing is linked: a disabled button's text fails the contrast audit.
             Button("Sync Now") {
                 Task { await sync.sync() }
@@ -111,6 +131,42 @@ struct BookSourcesSection: View {
 
     private func link(_ url: URL) async {
         errorMessage = await FolderLinking.link(url, environment: environment, sync: sync)
+    }
+
+    /// Shows the service's sign-in page; once signed in, the folder browser.
+    private func signIn(to kind: SourceKind) async {
+        guard let environment else { return }
+        signingIn = kind
+        defer { signingIn = nil }
+        do {
+            pendingLink = try await environment.bookSources.signIn(to: kind)
+        } catch RemoteSourceError.cancelled {
+            // The user closed the sign-in page.
+        } catch {
+            errorMessage = String(
+                localized: "Couldn't sign in to \(kind.serviceName). Check your connection and try again."
+            )
+        }
+    }
+
+    private func finishLinking(_ pending: PendingLink, folder: RemoteFolder) {
+        pendingLink = nil
+        guard let environment else { return }
+        Task {
+            do {
+                let source = try await environment.bookSources.finishLinking(pending, folder: folder)
+                await sync.sync(only: source.id)
+            } catch {
+                errorMessage = String(localized: "\(pending.kind.serviceName) couldn't be linked. Try again.")
+            }
+        }
+    }
+
+    /// Backing out of the folder browser signs out again, so no tokens are left without a source.
+    private func cancelLinking(_ pending: PendingLink) {
+        pendingLink = nil
+        guard let environment else { return }
+        Task { await environment.bookSources.cancelLinking(pending) }
     }
 }
 
@@ -125,6 +181,7 @@ struct SourceRow: View {
     let source: LibrarySource?
     let progress: SyncProgress?
     var available = true
+    var signingIn = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -140,6 +197,10 @@ struct SourceRow: View {
                     .foregroundStyle(.secondaryText)
             }
             Spacer(minLength: 0)
+            if signingIn {
+                ProgressView()
+                    .accessibilityLabel("Signing In")
+            }
             if source?.status == .needsRelink || source?.status == .error {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.red)
@@ -150,11 +211,13 @@ struct SourceRow: View {
     }
 
     private var detail: String {
-        guard available else { return String(localized: "Coming in a later version") }
+        guard available else { return String(localized: "Not available in this build") }
         guard let source else { return String(localized: "Not linked") }
         if let progress, let text = SyncStatusText.running(progress) { return text }
         switch source.status {
-        case .needsRelink: return String(localized: "Choose the folder again to keep syncing")
+        case .needsRelink:
+            if kind == .iCloud { return String(localized: "Choose the folder again to keep syncing") }
+            return String(localized: "Sign in again to keep syncing")
         case .error: return source.lastSyncError ?? String(localized: "The last sync didn't finish")
         case .ok: break
         }

@@ -35,6 +35,10 @@
 			</array>
 		</dict>
 	</array>
+	<key>DropboxAppKey</key>
+	<string>$(DROPBOX_APP_KEY)</string>
+	<key>MicrosoftClientID</key>
+	<string>$(MICROSOFT_CLIENT_ID)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>

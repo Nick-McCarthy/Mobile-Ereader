@@ -4,8 +4,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// The library with no books (P3.7): how to add some, with *Connect iCloud Drive* (which links a folder, as
-/// Settings does) and *Import a File*. Dropbox and OneDrive get their own buttons once this version can read
-/// them (`BookSources.isAvailable`). See docs/UI_SPEC.md#library.
+/// Settings does) and *Import a File*. Dropbox and OneDrive are linked in Settings, where signing in and
+/// choosing a folder have room. See docs/UI_SPEC.md#library.
 struct LibraryEmptyView: View {
     /// Opens the library's EPUB picker.
     let importBooks: () -> Void
@@ -20,7 +20,7 @@ struct LibraryEmptyView: View {
             systemImage: "books.vertical",
             description: "Import EPUB files, or connect a folder of books so they stay in sync."
         ) {
-            if BookSources.isAvailable(.iCloud) {
+            if environment?.bookSources.isAvailable(.iCloud) ?? true {
                 Button("Connect iCloud Drive") { pickingFolder = true }
                     .accessibilityHint("Choose a folder of books to link")
             }
