@@ -81,6 +81,8 @@ struct SyncEngineTests {
         try await sync(target)
         let before = try await repositories.sources.source(id: target.source.id)
 
+        // A new book, so the incremental listing has a page to fail on.
+        await remote.putFile("/Books/b.epub", data: try await EPUBBytes.make(title: "Beta"))
         await remote.failEnumeration(afterPages: 0, with: URLError(.notConnectedToInternet))
         let message = "You're offline. Sync again when you're connected."
         #expect(try await sync(target)[target.source.id] == .failed(message: message))
