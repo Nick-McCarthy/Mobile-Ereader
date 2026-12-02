@@ -4,6 +4,8 @@ name: CI
 
 # Pushes to main run CI; other branches are covered by their pull request (one run per update).
 # Use "Run workflow" (workflow_dispatch) to test a branch that has no PR yet.
+# A pull request runs only what its changes need (scripts/ci-scope.sh): docs-only changes build nothing, and the
+# reader shard builds only when something its tests use changed. Pushes to main and manual runs run everything.
 on:
   push:
     branches: [main]
@@ -50,6 +52,17 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A pull request's merge commit and its first parent (the base), so ci-scope.sh can list the changes.
+          fetch-depth: 2
+
+      # Sets RUN_BUILD. When it's false the job still passes, with only the quick checks run, so both check names
+      # always report.
+      - name: Decide what to run
+        env:
+          EVENT: ${{ github.event_name }}
+          SHARD: ${{ matrix.shard }}
+        run: scripts/ci-scope.sh >> "$GITHUB_ENV"
 
       - name: Select Xcode
         run: |
@@ -57,6 +70,7 @@ jobs:
           xcodebuild -version
 
       - name: Install XcodeGen
+        if: env.RUN_BUILD == 'true'
         run: brew install xcodegen
 
       - name: Lint (swift-format)
@@ -68,6 +82,7 @@ jobs:
         run: scripts/check-compliance.sh
 
       - name: Cache Swift packages
+        if: env.RUN_BUILD == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -79,7 +94,7 @@ jobs:
       # Pinning: Packages/EreaderKit/Package.resolved pins the whole graph, app included. Xcode reads and writes the
       # local package's file for this project. When it's committed, builds may only use those exact versions.
       - name: Package tests
-        if: matrix.shard == 'app'
+        if: matrix.shard == 'app' && env.RUN_BUILD == 'true'
         run: |
           ARGS=()
           if git ls-files --error-unmatch Packages/EreaderKit/Package.resolved > /dev/null 2>&1; then
@@ -88,6 +103,7 @@ jobs:
           swift test --package-path Packages/EreaderKit "${ARGS[@]}"
 
       - name: Write Config/Secrets.xcconfig from repository variables
+        if: env.RUN_BUILD == 'true'
         env:
           DROPBOX_APP_KEY: ${{ vars.DROPBOX_APP_KEY }}
           MICROSOFT_CLIENT_ID: ${{ vars.MICROSOFT_CLIENT_ID }}
@@ -96,9 +112,11 @@ jobs:
             "$DROPBOX_APP_KEY" "$MICROSOFT_CLIENT_ID" > Config/Secrets.xcconfig
 
       - name: Generate Xcode project
+        if: env.RUN_BUILD == 'true'
         run: xcodegen generate
 
       - name: Resolve app packages
+        if: env.RUN_BUILD == 'true'
         run: |
           PKG_FLAGS=""
           if git ls-files --error-unmatch Packages/EreaderKit/Package.resolved > /dev/null 2>&1; then
@@ -115,14 +133,16 @@ jobs:
           cp Packages/EreaderKit/Package.resolved build/resolved/Package.resolved
 
       - name: Upload resolved package versions
-        if: always() && matrix.shard == 'app'
+        if: always() && matrix.shard == 'app' && env.RUN_BUILD == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-resolved
           path: build/resolved
           if-no-files-found: ignore
+          retention-days: 14
 
       - name: Build and run UI tests on the simulator
+        if: env.RUN_BUILD == 'true'
         # A stuck test fails after its allowance instead of hanging the job; the step timeout is a backstop
         # that still leaves time for the always() steps to upload the result bundle. Before the split (P5.8) the
         # whole suite's step took 36 min; each shard should take about 25. Keep the job limit about 30 min above it.
@@ -145,6 +165,7 @@ jobs:
             | xcbeautify --renderer github-actions
 
       - name: Compliance checks (built app)
+        if: env.RUN_BUILD == 'true'
         run: scripts/check-compliance.sh build/DerivedData/Build/Products/Debug-iphonesimulator/Ereader.app
 
       - name: Export screenshots
@@ -169,6 +190,8 @@ jobs:
           name: screenshots-${{ matrix.shard }}
           path: build/screenshots
           if-no-files-found: ignore
+          # Results are only for looking into a run; two weeks keeps storage down. Rerun CI to get them again.
+          retention-days: 14
 
       - name: Upload test results
         if: always()
@@ -177,6 +200,7 @@ jobs:
           name: test-results-${{ matrix.shard }}
           path: build/Ereader.xcresult
           if-no-files-found: ignore
+          retention-days: 14
 
       - name: Require committed Package.resolved
         if: matrix.shard == 'app'
