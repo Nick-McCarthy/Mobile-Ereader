@@ -346,10 +346,9 @@ struct ReaderProgressBar: View {
                 Text("Reading Progress")
             } onEditingChanged: { editing in
                 guard !editing, let target = dragValue else { return }
-                Task {
-                    await model.jump(toProgression: target)
-                    dragValue = nil
-                }
+                // The model shows the target straight away, so the slider doesn't wait on the move.
+                model.jump(toProgression: target)
+                dragValue = nil
             }
             // A right-to-left book starts at the right, as its pages do.
             .environment(\.layoutDirection, model.readsRightToLeft ? .rightToLeft : .leftToRight)
@@ -359,7 +358,7 @@ struct ReaderProgressBar: View {
             .accessibilityAdjustableAction { direction in
                 let step = direction == .increment ? 0.05 : -0.05
                 let target = min(max(model.progression + step, 0), 1)
-                Task { await model.jump(toProgression: target) }
+                model.jump(toProgression: target)
             }
             .accessibilityIdentifier("reader-progress-slider")
             HStack(alignment: .firstTextBaseline) {
