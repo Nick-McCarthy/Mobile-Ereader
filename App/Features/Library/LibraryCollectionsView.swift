@@ -18,24 +18,26 @@ struct LibraryCollectionsView: View {
 
     var body: some View {
         List {
-            ForEach(LibrarySection.byCollection(books, memberships: memberships)) { section in
-                CollapsibleBookSection(
-                    title: title(of: section),
-                    books: section.books,
-                    isExpanded: Binding(
-                        get: { !collapsed.ids.contains(section.id) },
-                        set: { expanded in
-                            if expanded {
-                                collapsed.ids.remove(section.id)
-                            } else {
-                                collapsed.ids.insert(section.id)
+            ThemedRows {
+                ForEach(LibrarySection.byCollection(books, memberships: memberships)) { section in
+                    CollapsibleBookSection(
+                        title: title(of: section),
+                        books: section.books,
+                        isExpanded: Binding(
+                            get: { !collapsed.ids.contains(section.id) },
+                            set: { expanded in
+                                if expanded {
+                                    collapsed.ids.remove(section.id)
+                                } else {
+                                    collapsed.ids.insert(section.id)
+                                }
                             }
-                        }
-                    ),
-                    downloadProgress: downloadProgress,
-                    authorFormat: authorFormat,
-                    files: files
-                )
+                        ),
+                        downloadProgress: downloadProgress,
+                        authorFormat: authorFormat,
+                        files: files
+                    )
+                }
             }
         }
         .listStyle(.insetGrouped)

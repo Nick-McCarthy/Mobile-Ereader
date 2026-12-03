@@ -90,7 +90,11 @@ struct ReaderView: View {
         .statusBarHidden(!chromeVisible)
         .animation(.easeInOut(duration: 0.2), value: chromeVisible)
         // A full-screen cover doesn't always take the tab view's tint.
-        .tint(.accessibleAccent)
+        .accessibleTint()
+        // The reader's controls use the system colours, whatever Settings › Appearance has chosen for the library
+        // (it still makes them light or dark): the book has a page colour of its own.
+        .foregroundStyle(SwiftUI.Color.primary)
+        .environment(\.appPalette, nil)
         .task {
             guard model == nil, let environment else { return }
             let model = ReaderModel(book: book, environment: environment)

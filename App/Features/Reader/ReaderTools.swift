@@ -195,7 +195,7 @@ struct ReaderBookmarksSheet: View {
                 }
             }
         }
-        .tint(.accessibleAccent)
+        .accessibleTint()
     }
 }
 
@@ -277,7 +277,7 @@ struct ReaderContentsSheet: View {
                 }
             }
         }
-        .tint(.accessibleAccent)
+        .accessibleTint()
     }
 
     /// The entries whose parents are all expanded, in order.
@@ -322,7 +322,7 @@ struct ReaderContentsSheet: View {
                 )
             }
         }
-        .listRowBackground(isCurrent ? SwiftUI.Color.accessibleAccent.opacity(0.12) : nil)
+        .listRowBackground(isCurrent ? SwiftUI.Color(uiColor: .accessibleAccent).opacity(0.12) : nil)
         .id(entry.id)
     }
 }

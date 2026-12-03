@@ -187,11 +187,11 @@ struct SourceRow: View {
         HStack(spacing: 12) {
             Image(systemName: kind.systemImage)
                 .frame(width: 28)
-                .foregroundStyle(available ? Color.accessibleAccent : Color.secondaryText)
+                .foregroundStyle(available ? AnyShapeStyle(.accessibleAccent) : AnyShapeStyle(.secondaryText))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(kind.displayName)
-                    .foregroundStyle(available ? Color.primary : Color.secondaryText)
+                    .foregroundStyle(available ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondaryText))
                 Text(detail)
                     .font(.subheadline)
                     .foregroundStyle(.secondaryText)

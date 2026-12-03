@@ -19,41 +19,44 @@ struct BookSeriesSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    if allSeries.isEmpty {
-                        Text("No series yet.")
-                            .foregroundStyle(.secondaryText)
-                    }
-                    ForEach(allSeries) { series in
-                        CheckmarkRow(title: series.name, isChecked: selected == series.id) {
-                            selected = selected == series.id ? nil : series.id
-                        }
-                    }
-                    // Text only: with an icon, the audit reports the text as clipped at large sizes.
-                    Button("New Series…") {
-                        newName = ""
-                        naming = true
-                    }
-                }
-                if selected != nil {
+                ThemedRows {
                     Section {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Number in Series")
-                                .font(.subheadline)
+                        if allSeries.isEmpty {
+                            Text("No series yet.")
                                 .foregroundStyle(.secondaryText)
-                                .accessibilityHidden(true)
-                            TextField("Number in Series", text: $number, prompt: Text("None"))
-                                .keyboardType(.decimalPad)
+                        }
+                        ForEach(allSeries) { series in
+                            CheckmarkRow(title: series.name, isChecked: selected == series.id) {
+                                selected = selected == series.id ? nil : series.id
+                            }
+                        }
+                        // Text only: with an icon, the audit reports the text as clipped at large sizes.
+                        Button("New Series…") {
+                            newName = ""
+                            naming = true
                         }
                     }
-                }
-                if current != nil {
-                    Section {
-                        Button("Remove from Series") { save(series: nil) }
-                            .foregroundStyle(.accessibleDestructive)
+                    if selected != nil {
+                        Section {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Number in Series")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondaryText)
+                                    .accessibilityHidden(true)
+                                TextField("Number in Series", text: $number, prompt: Text("None"))
+                                    .keyboardType(.decimalPad)
+                            }
+                        }
+                    }
+                    if current != nil {
+                        Section {
+                            Button("Remove from Series") { save(series: nil) }
+                                .foregroundStyle(.accessibleDestructive)
+                        }
                     }
                 }
             }
+            .themedScreen()
             .navigationTitle("Add to Series")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -80,7 +83,7 @@ struct BookSeriesSheet: View {
                 Text(errorMessage ?? "")
             }
         }
-        .tint(.accessibleAccent)
+        .accessibleTint()
         .task {
             guard let repository = environment?.repositories.series else { return }
             if let entry = try? await repository.series(containing: book.id) {

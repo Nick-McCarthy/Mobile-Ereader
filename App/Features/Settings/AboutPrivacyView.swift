@@ -17,34 +17,37 @@ struct AboutPrivacyView: View {
 
     var body: some View {
         Form {
-            Section {
-                InfoRow(label: "Version", value: Self.appVersion)
-            }
-            Section {
-                Text(
-                    """
-                    Your library stays on this iPhone. The app reads files only from the services you link, \
-                    and sends nothing anywhere else. There's no account and no tracking.
-                    """
-                )
-                if let url = Self.privacyPolicyURL {
-                    Link("Privacy Policy", destination: url)
+            ThemedRows {
+                Section {
+                    InfoRow(label: "Version", value: Self.appVersion)
                 }
-            } header: {
-                Text("Privacy").foregroundStyle(.secondaryText)
-            }
-            Section {
-                NavigationLink("Open-Source Licences", value: SettingsRoute.licences)
-            }
-            Section {
-                if deleting {
-                    ProgressView("Deleting…")
-                } else {
-                    Button("Delete All App Data…") { confirming = true }
-                        .foregroundStyle(.accessibleDestructive)
+                Section {
+                    Text(
+                        """
+                        Your library stays on this iPhone. The app reads files only from the services you link, \
+                        and sends nothing anywhere else. There's no account and no tracking.
+                        """
+                    )
+                    if let url = Self.privacyPolicyURL {
+                        Link("Privacy Policy", destination: url)
+                    }
+                } header: {
+                    Text("Privacy").foregroundStyle(.secondaryText)
+                }
+                Section {
+                    NavigationLink("Open-Source Licences", value: SettingsRoute.licences)
+                }
+                Section {
+                    if deleting {
+                        ProgressView("Deleting…")
+                    } else {
+                        Button("Delete All App Data…") { confirming = true }
+                            .foregroundStyle(.accessibleDestructive)
+                    }
                 }
             }
         }
+        .themedScreen()
         .navigationTitle("About & Privacy")
         .confirmationDialog("Delete All App Data?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Delete All Data", role: .destructive) { Task { await deleteAll() } }

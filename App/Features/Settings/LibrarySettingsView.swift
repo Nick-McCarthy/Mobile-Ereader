@@ -4,6 +4,7 @@ import SwiftUI
 /// A screen Settings pushes.
 enum SettingsRoute: Hashable {
     case library
+    case appearance
     case authorNames
     case storage
     case about
@@ -21,24 +22,27 @@ struct LibrarySettingsView: View {
 
     var body: some View {
         Form {
-            Section {
-                // A row to its own screen, so this one stays within the screen for the accessibility audit.
-                NavigationLink(value: SettingsRoute.authorNames) {
-                    LabeledContent("Author Names") {
-                        Text(authorFormat.title).foregroundStyle(.secondaryText)
+            ThemedRows {
+                Section {
+                    // A row to its own screen, so this one stays within the screen for the accessibility audit.
+                    NavigationLink(value: SettingsRoute.authorNames) {
+                        LabeledContent("Author Names") {
+                            Text(authorFormat.title).foregroundStyle(.secondaryText)
+                        }
                     }
                 }
-            }
-            Section {
-                // Text only: a Form button with an icon is reported as clipped at large Dynamic Type sizes.
-                Button("Create Collection…") { prompt = .newCollection }
-                Button("Create Series…") { prompt = .newSeries }
-            }
-            Section {
-                NavigationLink("Manage Collections", value: SettingsRoute.manage(.collections))
-                NavigationLink("Manage Series", value: SettingsRoute.manage(.series))
+                Section {
+                    // Text only: a Form button with an icon is reported as clipped at large Dynamic Type sizes.
+                    Button("Create Collection…") { prompt = .newCollection }
+                    Button("Create Series…") { prompt = .newSeries }
+                }
+                Section {
+                    NavigationLink("Manage Collections", value: SettingsRoute.manage(.collections))
+                    NavigationLink("Manage Series", value: SettingsRoute.manage(.series))
+                }
             }
         }
+        .themedScreen()
         .navigationTitle("Library")
         .modifier(ShelfEditing(prompt: $prompt, deletion: .constant(nil)))
     }

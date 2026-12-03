@@ -89,6 +89,7 @@ struct LibraryView: View {
             } message: { duplicate in
                 Text("“\(duplicate.title)” is already in your library. Replace it, or keep both?")
             }
+            .themedScreen()
             .navigationTitle("Library")
             .modifier(BookOpeningHost())
             .toolbar {

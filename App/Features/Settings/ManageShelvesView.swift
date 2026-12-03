@@ -16,33 +16,36 @@ struct ManageShelvesView: View {
 
     var body: some View {
         List {
-            switch kind {
-            case .collections:
-                if collections.isEmpty {
-                    emptyRow("No collections yet.")
-                }
-                ForEach(collections) { shelf in
-                    row(
-                        name: shelf.collection.name,
-                        count: shelf.books.count,
-                        rename: .renameCollection(shelf.collection),
-                        delete: .collection(shelf.collection)
-                    )
-                }
-            case .series:
-                if series.isEmpty {
-                    emptyRow("No series yet.")
-                }
-                ForEach(series) { shelf in
-                    row(
-                        name: shelf.series.name,
-                        count: shelf.entries.count,
-                        rename: .renameSeries(shelf.series),
-                        delete: .series(shelf.series)
-                    )
+            ThemedRows {
+                switch kind {
+                case .collections:
+                    if collections.isEmpty {
+                        emptyRow("No collections yet.")
+                    }
+                    ForEach(collections) { shelf in
+                        row(
+                            name: shelf.collection.name,
+                            count: shelf.books.count,
+                            rename: .renameCollection(shelf.collection),
+                            delete: .collection(shelf.collection)
+                        )
+                    }
+                case .series:
+                    if series.isEmpty {
+                        emptyRow("No series yet.")
+                    }
+                    ForEach(series) { shelf in
+                        row(
+                            name: shelf.series.name,
+                            count: shelf.entries.count,
+                            rename: .renameSeries(shelf.series),
+                            delete: .series(shelf.series)
+                        )
+                    }
                 }
             }
         }
+        .themedScreen()
         // The default large title: the audit reports an inline title this long as clipped at large sizes.
         .navigationTitle(title)
         .toolbar { toolbar }

@@ -38,10 +38,13 @@ struct Acknowledgement: Identifiable, Hashable {
 struct LicencesView: View {
     var body: some View {
         List(Acknowledgement.all) { package in
-            NavigationLink(package.name, value: SettingsRoute.licence(package))
-                .accessibilityLabel(package.spokenName ?? package.name)
-                .accessibilityIdentifier("licence-row")
+            ThemedRows {
+                NavigationLink(package.name, value: SettingsRoute.licence(package))
+                    .accessibilityLabel(package.spokenName ?? package.name)
+                    .accessibilityIdentifier("licence-row")
+            }
         }
+        .themedScreen()
         .navigationTitle("Licences")
     }
 }
@@ -58,6 +61,7 @@ struct LicenceTextView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
         }
+        .themedScreen()
         .navigationTitle(package.name)
     }
 }

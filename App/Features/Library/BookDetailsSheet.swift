@@ -76,21 +76,24 @@ struct BookDetailsSheet: View {
                     Text(errorMessage ?? "")
                 }
         }
-        .tint(.accessibleAccent)
+        .accessibleTint()
     }
 
     private var form: some View {
         Form {
-            fieldsSection
-            coverSection
-            Section {
-                BookSourceRow(book: book)
-                if book.isUserEdited {
-                    Button("Revert to File Metadata") { confirmingRevert = true }
-                        .foregroundStyle(.accessibleDestructive)
+            ThemedRows {
+                fieldsSection
+                coverSection
+                Section {
+                    BookSourceRow(book: book)
+                    if book.isUserEdited {
+                        Button("Revert to File Metadata") { confirmingRevert = true }
+                            .foregroundStyle(.accessibleDestructive)
+                    }
                 }
             }
         }
+        .themedScreen()
     }
 
     private var fieldsSection: some View {

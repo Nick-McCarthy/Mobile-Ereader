@@ -14,21 +14,24 @@ struct StorageSettingsView: View {
 
     var body: some View {
         Form {
-            Section {
-                sizeRow("Downloads", books: summary.downloadedBooks, bytes: summary.downloadsBytes)
-                sizeRow("Imported Books", books: summary.importedBooks, bytes: summary.importedBytes)
-                Text("Downloads can be fetched again from their source. Imported books exist only on this iPhone.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondaryText)
-            }
-            // Hidden when there's nothing to remove, rather than disabled: disabled text fails the contrast check.
-            if summary.downloadedBooks > 0 {
+            ThemedRows {
                 Section {
-                    Button("Remove All Downloads…") { confirming = true }
-                        .foregroundStyle(.accessibleDestructive)
+                    sizeRow("Downloads", books: summary.downloadedBooks, bytes: summary.downloadsBytes)
+                    sizeRow("Imported Books", books: summary.importedBooks, bytes: summary.importedBytes)
+                    Text("Downloads can be fetched again from their source. Imported books exist only on this iPhone.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondaryText)
+                }
+                // Hidden when there's nothing to remove, rather than disabled: disabled text fails the contrast check.
+                if summary.downloadedBooks > 0 {
+                    Section {
+                        Button("Remove All Downloads…") { confirming = true }
+                            .foregroundStyle(.accessibleDestructive)
+                    }
                 }
             }
         }
+        .themedScreen()
         .navigationTitle("Storage")
         .confirmationDialog(
             "Remove All Downloads?",

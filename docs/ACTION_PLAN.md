@@ -117,6 +117,8 @@ From [`audit-stage-1-findings.md`](audit-stage-1-findings.md). High before P2.5;
   *Status:* done, except the privacy policy link, which stays hidden until there's a hosted policy (open question 4). Settings › Storage (`LibraryStorage`: sizes, *Remove All Downloads*) and Settings › About & Privacy (version, privacy statement, licences for every resolved package, *Delete All App Data* via `AppDataEraser`). Details in [`UI_SPEC.md`](UI_SPEC.md#settings) (as implemented, P4.4).
 - [x] **P4.5 Series auto-population** from `calibre:series` / EPUB 3 collection metadata during sync (non-destructive to user assignments).
   *Status:* done with P2.7: sync (like local import) saves the EPUB's series unless the user already put the book in a series.
+- [x] **P4.6 App appearance** (owner request, not in the concept) — Settings › Appearance: *System*, *White*, *Sepia*, *Dark*, or *Custom* background and text colours for the app outside the reader, like the reader's page colours.
+  *Status:* done. `AppAppearanceModifier` at the root, `AppPalette` (Core) derives readable secondary text, row, and button colours, and each screen uses `.themedScreen()` and `ThemedRows`. The reader's *Black* page colour, too close to *Dark*, was dropped separately (with the other small owner requests). See [`UI_SPEC.md`](UI_SPEC.md#appearance).
 
 ## Audit stage 2 fixes
 From [`audit-stage-2-findings.md`](audit-stage-2-findings.md). High before P5.2; Medium before P5.8 unless noted; Low when the file is next touched. Each fix has its own test and CI run.

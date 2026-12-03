@@ -2,7 +2,8 @@ import Persistence
 import SwiftUI
 
 /// Settings tab: book sources and sync (P2.8), then *Library* (author names, collections, and series; P4.2, P4.3),
-/// *Storage*, and *About & Privacy* (P4.4), each a screen of its own. See docs/UI_SPEC.md#settings.
+/// *Appearance* (the app's colours outside the reader), *Storage*, and *About & Privacy* (P4.4), each a screen of its
+/// own. See docs/UI_SPEC.md#settings.
 struct SettingsView: View {
     @Environment(\.appEnvironment) private var environment
     @State private var sources: [LibrarySource] = []
@@ -10,9 +11,12 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                BookSourcesSection(sources: sources)
-                librarySection
+                ThemedRows {
+                    BookSourcesSection(sources: sources)
+                    librarySection
+                }
             }
+            .themedScreen()
             .navigationTitle("Settings")
             .navigationDestination(for: SourceRoute.self) { route in
                 SourceDetailView(sourceId: route.id)
@@ -20,6 +24,7 @@ struct SettingsView: View {
             .navigationDestination(for: SettingsRoute.self) { route in
                 switch route {
                 case .library: LibrarySettingsView()
+                case .appearance: AppearanceView()
                 case .authorNames: AuthorFormatView()
                 case .storage: StorageSettingsView()
                 case .about: AboutPrivacyView()
@@ -46,6 +51,7 @@ struct SettingsView: View {
     private var librarySection: some View {
         Section {
             NavigationLink("Library", value: SettingsRoute.library)
+            NavigationLink("Appearance", value: SettingsRoute.appearance)
             NavigationLink("Storage", value: SettingsRoute.storage)
             NavigationLink("About & Privacy", value: SettingsRoute.about)
         }

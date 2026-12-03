@@ -64,6 +64,7 @@ struct RootView: View {
             SettingsView()
                 .tabItem { Label("Settings", systemImage: "gearshape") }
         }
-        .tint(.accessibleAccent)
+        // Settings › Appearance: the palette, light or dark, and the button colour.
+        .modifier(AppAppearanceModifier())
     }
 }

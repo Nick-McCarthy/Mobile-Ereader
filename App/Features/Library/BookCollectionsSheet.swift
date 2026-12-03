@@ -17,25 +17,28 @@ struct BookCollectionsSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    if collections.isEmpty {
-                        Text("No collections yet.")
-                            .foregroundStyle(.secondaryText)
+                ThemedRows {
+                    Section {
+                        if collections.isEmpty {
+                            Text("No collections yet.")
+                                .foregroundStyle(.secondaryText)
+                        }
+                        ForEach(collections) { collection in
+                            CheckmarkRow(title: collection.name, isChecked: memberOf.contains(collection.id)) {
+                                Task { await toggle(collection) }
+                            }
+                        }
                     }
-                    ForEach(collections) { collection in
-                        CheckmarkRow(title: collection.name, isChecked: memberOf.contains(collection.id)) {
-                            Task { await toggle(collection) }
+                    Section {
+                        // Text only: with an icon, the audit reports the text as clipped at large sizes.
+                        Button("New Collection…") {
+                            newName = ""
+                            naming = true
                         }
                     }
                 }
-                Section {
-                    // Text only: with an icon, the audit reports the text as clipped at large sizes.
-                    Button("New Collection…") {
-                        newName = ""
-                        naming = true
-                    }
-                }
             }
+            .themedScreen()
             .navigationTitle("Add to Collection")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -60,7 +63,7 @@ struct BookCollectionsSheet: View {
                 Text(errorMessage ?? "")
             }
         }
-        .tint(.accessibleAccent)
+        .accessibleTint()
         .task {
             guard let repository = environment?.repositories.collections else { return }
             let containing = (try? await repository.collections(containing: book.id)) ?? []
