@@ -61,7 +61,7 @@
    | `DIST_CERT_PASSWORD` | its export password |
    | `PROVISIONING_PROFILE` | the `.mobileprovision`, base64 (same command) |
    | `ASC_KEY_ID`, `ASC_ISSUER_ID` | from the API key page |
-   | `ASC_KEY_P8` | the `.p8` file's text |
+   | `ASC_KEY_P8` | the `.p8` file's text: open it in Notepad and copy all of it, BEGIN and END lines included (the release workflow rebuilds the PEM if line breaks get lost) |
 7. Keep the key, `.p12`, password, and `.p8` in a password manager. The certificate lasts a year: repeat steps 3, 4, and 6 then (the profile has to be regenerated with the new certificate).
 
 ## Security rules for a public repository

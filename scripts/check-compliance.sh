@@ -83,6 +83,12 @@ if [ $# -ge 1 ]; then
     if has_key "$APP/Info.plist" NSAppTransportSecurity; then
         fail "built Info.plist contains NSAppTransportSecurity"
     fi
+    # iPhone only (TARGETED_DEVICE_FAMILY = 1). An iPad build must support all four orientations, or App Store
+    # Connect rejects the upload.
+    family=$(plutil -extract UIDeviceFamily json -o - "$APP/Info.plist" 2>/dev/null | tr -d ' \n' || true)
+    [ "$family" = "[1]" ] \
+        && pass "iPhone only (UIDeviceFamily = [1])" \
+        || fail "built Info.plist has UIDeviceFamily ${family:-missing}, not [1]: set TARGETED_DEVICE_FAMILY on the app target"
 fi
 
 if [ "$failures" -gt 0 ]; then
