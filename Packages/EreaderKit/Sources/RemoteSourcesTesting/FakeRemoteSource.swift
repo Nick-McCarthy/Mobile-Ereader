@@ -35,6 +35,7 @@ public actor FakeRemoteSource: RemoteSource {
     private var rateLimitRetryAfter: Double?
     private var authExpired = false
     private var failAfterPages: Int?
+    private var failure: any Error & Sendable = RemoteSourceError.notFound
     private var downloadsHeld = false
     /// Downloads that have started and are waiting on `holdDownloads()`.
     public private(set) var heldDownloads = 0
@@ -96,9 +97,10 @@ public actor FakeRemoteSource: RemoteSource {
         oldestValidRevision = revision + 1
     }
 
-    /// The next enumeration throws `.notFound` after sending this many pages (nil turns it off).
-    public func failEnumeration(afterPages pages: Int?) {
+    /// The next enumeration throws `error` after sending this many pages (nil turns it off).
+    public func failEnumeration(afterPages pages: Int?, with error: any Error & Sendable = RemoteSourceError.notFound) {
         failAfterPages = pages
+        failure = error
     }
 
     /// Downloads wait (after reporting progress 0.5) until `releaseDownloads()`. They can be cancelled meanwhile.
@@ -225,7 +227,7 @@ public actor FakeRemoteSource: RemoteSource {
     private func checkPageFailure(sentPages: Int) throws {
         guard let failAfterPages, sentPages >= failAfterPages else { return }
         self.failAfterPages = nil
-        throw RemoteSourceError.notFound
+        throw failure
     }
 
     fileprivate func bytes(of remoteId: String) throws -> Data {

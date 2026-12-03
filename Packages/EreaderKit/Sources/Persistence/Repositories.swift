@@ -36,6 +36,8 @@ public protocol BookRepository: Sendable {
     func book(id: Book.ID) async throws -> Book?
     /// Inserts the book, or updates it if it already exists.
     func save(_ book: Book) async throws
+    /// Saves every book in one transaction, so observers see one change rather than one per book.
+    func save(_ books: [Book]) async throws
     func deleteBook(id: Book.ID) async throws
     /// Records that the book was opened, for the "Recently viewed" sort.
     func markOpened(id: Book.ID, at date: Date) async throws
@@ -199,4 +201,13 @@ public protocol ReadingPositionRepository: Sendable {
     func position(forBook bookId: Book.ID) async throws -> ReadingPosition?
     /// Saves where the reader is and updates the book's cached `progression` (0…1) in the same transaction.
     func savePosition(_ position: ReadingPosition, progression: Double) async throws
+}
+
+extension BookRepository {
+    /// One save per book, for repositories without a transaction to share.
+    public func save(_ books: [Book]) async throws {
+        for book in books {
+            try await save(book)
+        }
+    }
 }

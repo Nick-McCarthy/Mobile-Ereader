@@ -13,7 +13,7 @@ struct AppEnvironment: Sendable {
     /// Removes Keychain tokens left by an earlier install. Nil in UI tests, which never touch the Keychain.
     let tokenCleanup: OrphanedTokenCleanup?
     /// UI tests only (`-UITestSeedBooks`): books in each download state, and two collections, so audits see a
-    /// non-empty library.
+    /// non-empty library. With `-UITestManyBooks`, 5 000 books instead, for the performance tests (P6.2).
     let uiTestSeedBooks: [Book]
     /// Removes detached books whose file is gone (docs/REMOTE_SOURCES.md#unlinking--detached-books).
     let detachedBookCheck: DetachedBookCheck
@@ -101,9 +101,10 @@ struct AppEnvironment: Sendable {
                 )
                 try? uiTestBookFile.write(to: url, options: .atomic)
             }
-            try? await repositories.books.save(book)
         }
-        if !uiTestSeedBooks.isEmpty {
+        // In one transaction, so the library shows them all at once.
+        try? await repositories.books.save(uiTestSeedBooks)
+        if uiTestSeedBooks.contains(where: { $0.id == "uitest-book" }) {
             await seedUITestCollections()
             await seedUITestSeries()
         }
@@ -164,6 +165,23 @@ struct AppEnvironment: Sendable {
             return [tombs, placeholder, failed, missing]
         }
 
+        /// 5 000 books for the performance tests (P6.2): no covers, so every cell draws a placeholder (the slower
+        /// path), with varied titles, authors, years, and download states.
+        private static var uiTestManyBooks: [Book] {
+            (1...5_000).map { n in
+                var book = Book(
+                    id: "uitest-many-\(n)",
+                    sourceKind: .iCloud,
+                    title: "Book \(n)",
+                    authorRaw: "Author \(n % 400)"
+                )
+                book.publicationDateSort = 19_000_000 + n * 100
+                book.downloadState = n.isMultiple(of: 3) ? .downloaded : .notDownloaded
+                book.progression = n.isMultiple(of: 7) ? 0.5 : 0
+                return book
+            }
+        }
+
         private static func seedBookFile(for arguments: [String]) -> Data? {
             if arguments.contains("-UITestMissingBookFile") { return nil }
             if arguments.contains("-UITestCorruptBook") { return Data("UI test".utf8) }
@@ -187,7 +205,8 @@ struct AppEnvironment: Sendable {
                     applicationSupport: root.appendingPathComponent("Support", isDirectory: true),
                     caches: root.appendingPathComponent("Caches", isDirectory: true)
                 )
-                let seed = arguments.contains("-UITestSeedBooks") ? uiTestBooks : []
+                var seed = arguments.contains("-UITestSeedBooks") ? uiTestBooks : []
+                if arguments.contains("-UITestManyBooks") { seed = uiTestManyBooks }
                 // Each run starts in the default view mode and sort, whatever an earlier test chose.
                 let keys = [
                     LibraryViewMode.storageKey,

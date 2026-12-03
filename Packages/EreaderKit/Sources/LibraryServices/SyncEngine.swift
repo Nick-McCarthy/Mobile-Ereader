@@ -556,12 +556,14 @@ enum SyncMessages {
     static let needsRelink = "Sign in again to keep syncing."
     static let busy = "The service is busy. Sync again in a few minutes."
     static let folderMissing = "The book folder can't be found. Choose it again."
+    static let offline = "You're offline. Sync again when you're connected."
     static let other = "Sync didn't finish. Check your connection and try again."
 
     static func message(for error: any Error) -> String {
         switch error {
         case RemoteSourceError.rateLimited: busy
         case RemoteSourceError.notFound: folderMissing
+        case let error as URLError where BookOpenError.offlineCodes.contains(error.code): offline
         default: other
         }
     }

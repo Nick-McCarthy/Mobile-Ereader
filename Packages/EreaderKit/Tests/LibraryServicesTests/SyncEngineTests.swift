@@ -71,6 +71,29 @@ struct SyncEngineTests {
         return try #require(log.value)
     }
 
+    // MARK: Offline (P6.3)
+
+    @Test("Offline, the sync says so and leaves the library and cursor as they were")
+    func offline() async throws {
+        defer { cleanUp() }
+        let (target, remote) = try await link()
+        await remote.putFile("/Books/a.epub", data: try await EPUBBytes.make(title: "Alpha"))
+        try await sync(target)
+        let before = try await repositories.sources.source(id: target.source.id)
+
+        // A new book, so the incremental listing has a page to fail on.
+        await remote.putFile("/Books/b.epub", data: try await EPUBBytes.make(title: "Beta"))
+        await remote.failEnumeration(afterPages: 0, with: URLError(.notConnectedToInternet))
+        let message = "You're offline. Sync again when you're connected."
+        #expect(try await sync(target)[target.source.id] == .failed(message: message))
+
+        let after = try #require(try await repositories.sources.source(id: target.source.id))
+        #expect(after.lastSyncError == message)
+        #expect(after.syncCursor == before?.syncCursor)
+        #expect(try await library(of: target).values.map(\.title) == ["Alpha"])
+        #expect(await sleeps.delays.isEmpty, "an offline listing isn't retried")
+    }
+
     // MARK: Listing and diff
 
     @Test("A first sync finds books in nested folders across pages, reads their metadata, and saves the cursor")

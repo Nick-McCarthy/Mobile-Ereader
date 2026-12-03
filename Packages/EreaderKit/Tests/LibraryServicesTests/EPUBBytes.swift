@@ -3,8 +3,13 @@ import ReadiumZIPFoundation
 
 /// Minimal EPUBs for the LibraryServices tests.
 enum EPUBBytes {
-    /// A minimal EPUB's bytes.
-    static func make(title: String, author: String? = nil, series: (String, Double)? = nil) async throws -> Data {
+    /// A minimal EPUB's bytes, with `cover` (image bytes) as its cover if given.
+    static func make(
+        title: String,
+        author: String? = nil,
+        series: (String, Double)? = nil,
+        cover: Data? = nil
+    ) async throws -> Data {
         var metadata = "<dc:title>\(title)</dc:title>"
         if let author { metadata += "<dc:creator>\(author)</dc:creator>" }
         if let series {
@@ -14,11 +19,16 @@ enum EPUBBytes {
                 <meta refines="#s1" property="group-position">\(series.1)</meta>
                 """
         }
+        var manifest = ""
+        if cover != nil {
+            metadata += #"<meta name="cover" content="cover"/>"#
+            manifest = #"<item id="cover" href="cover.png" media-type="image/png"/>"#
+        }
         let package = """
             <?xml version="1.0"?>
             <package xmlns="http://www.idpf.org/2007/opf" version="3.0">
               <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">\(metadata)</metadata>
-              <manifest/>
+              <manifest>\(manifest)</manifest>
             </package>
             """
         let container = """
@@ -29,11 +39,12 @@ enum EPUBBytes {
               </rootfiles>
             </container>
             """
-        let entries: [(String, Data)] = [
+        var entries: [(String, Data)] = [
             ("mimetype", Data("application/epub+zip".utf8)),
             ("META-INF/container.xml", Data(container.utf8)),
             ("OEBPS/content.opf", Data(package.utf8)),
         ]
+        if let cover { entries.append(("OEBPS/cover.png", cover)) }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).epub")
         defer { try? FileManager.default.removeItem(at: url) }
         let archive = try await Archive(url: url, accessMode: .create)

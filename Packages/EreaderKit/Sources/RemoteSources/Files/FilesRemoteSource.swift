@@ -132,11 +132,41 @@ public actor FilesRemoteSource: RemoteSource {
         progress(1)
     }
 
+    /// A coordinated read waits for iCloud to download the file, which never happens offline. Cancelling the task
+    /// (tapping the book again) cancels the coordinator, which then calls back with an error, so the wait ends
+    /// (P6.3).
     private static func coordinatedCopy(from source: URL, to destination: URL) async throws {
         let intent = NSFileAccessIntent.readingIntent(with: source, options: .withoutChanges)
         let queue = OperationQueue()
+        let coordinator = CancellableCoordinator()
+        do {
+            try await withTaskCancellationHandler {
+                // A coordinator cancelled before its read starts doesn't stop that read, so check first.
+                try Task.checkCancellation()
+                try await coordinatedCopy(
+                    intent: intent,
+                    to: destination,
+                    coordinator: coordinator.coordinator,
+                    queue: queue
+                )
+            } onCancel: {
+                coordinator.coordinator.cancel()
+            }
+        } catch {
+            // The coordinator reports a cancelled read as a Cocoa error; callers look for `CancellationError`.
+            if Task.isCancelled { throw CancellationError() }
+            throw error
+        }
+    }
+
+    private static func coordinatedCopy(
+        intent: NSFileAccessIntent,
+        to destination: URL,
+        coordinator: NSFileCoordinator,
+        queue: OperationQueue
+    ) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-            NSFileCoordinator().coordinate(with: [intent], queue: queue) { error in
+            coordinator.coordinate(with: [intent], queue: queue) { error in
                 if let error {
                     continuation.resume(throwing: Self.mapped(error))
                     return
@@ -153,6 +183,12 @@ public actor FilesRemoteSource: RemoteSource {
                 }
             }
         }
+    }
+
+    /// Holds a coordinator for a cancellation handler. `NSFileCoordinator.cancel()` may be called from any
+    /// thread, which is what makes the unchecked `Sendable` sound.
+    private final class CancellableCoordinator: @unchecked Sendable {
+        let coordinator = NSFileCoordinator()
     }
 
     private static func mapped(_ error: any Error) -> any Error {
