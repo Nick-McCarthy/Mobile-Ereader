@@ -45,7 +45,7 @@ final class ReaderQATests: XCTestCase {
         XCTAssertTrue(note.waitForExistence(timeout: 5), "The Font tab doesn't explain the fixed layout")
         app.navigationBars["Text & Layout"].buttons["Done"].tap()
 
-        swipe(app, towardsLeft: true)
+        turnPage(app, towardsLeft: true)
         XCTAssertTrue(waitForLocation(app, containing: "Page 2"), "A swipe didn't turn the page")
 
         progressSlider(app).adjust(toNormalizedSliderPosition: 0.95)
@@ -77,10 +77,8 @@ final class ReaderQATests: XCTestCase {
         // Forward, page by page, to the second chapter.
         var swipes = 0
         while !location(app).hasSuffix(second), swipes < 12 {
-            swipe(app, towardsLeft: false)
+            turnPage(app, towardsLeft: false)
             swipes += 1
-            RunLoop.current.run(until: Date().addingTimeInterval(1))
-            showBars(app)
         }
         XCTAssertTrue(location(app).hasSuffix(second), "Swiping right didn't reach the second chapter")
         XCTAssertGreaterThan(swipes, 1, "The first chapter should be longer than a page")
@@ -200,17 +198,15 @@ final class ReaderQATests: XCTestCase {
         return app
     }
 
-    /// The progress slider, once the bars have stayed up for a second: after a page turn or a jump Readium can report
-    /// the page once more, a moment later, which hides them again.
+    /// The progress slider, with the bars showing and the slider ready to move. Once shown, the bars stay up until a
+    /// tap or a swipe that turns the page (`ReaderModel.pageTurned`); Readium reporting the page again doesn't hide
+    /// them.
     @MainActor
     private func progressSlider(_ app: XCUIApplication) -> XCUIElement {
+        showBars(app)
         let slider = app.sliders["reader-progress-slider"]
-        for _ in 0..<4 {
-            showBars(app)
-            RunLoop.current.run(until: Date().addingTimeInterval(1))
-            if slider.exists { return slider }
-        }
-        XCTFail("The progress slider didn't stay showing")
+        XCTAssertTrue(slider.waitForExistence(timeout: 5), "The progress slider isn't showing")
+        XCTAssertTrue(waitUntil(timeout: 10) { slider.isEnabled }, "The progress slider can't move through the book")
         return slider
     }
 
@@ -261,6 +257,16 @@ final class ReaderQATests: XCTestCase {
         let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
         let (start, end) = towardsLeft ? (right, left) : (left, right)
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+    }
+
+    /// Turns the page with a swipe, from the bars showing, and waits for the turn to be reported: a page turn hides
+    /// the bars. (Without the wait, the bars could hide after the next step had found them showing.)
+    @MainActor
+    private func turnPage(_ app: XCUIApplication, towardsLeft: Bool) {
+        showBars(app)
+        swipe(app, towardsLeft: towardsLeft)
+        let turned = waitUntil(timeout: 10) { !app.navigationBars.buttons["Library"].exists }
+        XCTAssertTrue(turned, "The swipe didn't turn the page")
     }
 
     /// Shows the bars with a tap in the middle of the page, if they're hidden.

@@ -129,7 +129,7 @@ struct ReaderView: View {
             ProgressView("Opening…")
         case .ready(let navigator):
             // Under the bars rather than beside them, so showing or hiding them never re-lays out the book.
-            ReaderContainerView(navigator: navigator)
+            ReaderContainerView(navigator: navigator) { [weak model] in model?.bookDragged() }
                 // A new navigator (see `ReaderModel.firstPageTimedOut`) gets a new container.
                 .id(ObjectIdentifier(navigator))
                 .ignoresSafeArea()
@@ -256,8 +256,10 @@ final class ReaderModel {
     /// The book reads right to left (its spine's `page-progression-direction`, or its language), so the progress
     /// slider runs that way too, as the pages do (P5.8).
     private(set) var readsRightToLeft = false
-    /// A jump from the progress slider keeps the bars showing until then, so the reader sees where they landed.
-    private var keepChromeUntil: Date?
+    /// The reader dragged the book since the last page turn or tap, so the next page turn is theirs and hides the
+    /// bars. Readium also reports a location again after a jump or as a page finishes laying out, sometimes seconds
+    /// later; those aren't page turns, and hiding the bars for them would take the slider away mid-use (P5.8).
+    private var dragTurnsPage = false
     private let delegate: ReaderNavigatorDelegate
     /// Arrow and space keys turn pages; taps never do, so every tap only toggles the chrome.
     private var keyboard: DirectionalNavigationAdapter?
@@ -288,14 +290,21 @@ final class ReaderModel {
     /// A tap in the book. It can come from the book's own script (audit F2-A2), which is harmless: it only shows
     /// or hides the bars.
     func toggleChrome() {
+        dragTurnsPage = false
         chromeVisible.toggle()
     }
 
-    /// The reader moved to another page, by a swipe, a key, or a link. The bars hide if they're showing, unless the
-    /// progress slider moved it.
+    /// The reader started dragging the book (`ReaderDragObserver`), which turns the page if it goes far enough.
+    func bookDragged() {
+        dragTurnsPage = true
+    }
+
+    /// The location moved to another page. The bars hide if the reader's drag turned it; a jump, or Readium
+    /// reporting the page again, leaves them as they are.
     private func pageTurned(progression: Double) {
         self.progression = progression
-        if let keepChromeUntil, Date() < keepChromeUntil { return }
+        guard dragTurnsPage else { return }
+        dragTurnsPage = false
         chromeVisible = false
     }
 
@@ -383,7 +392,15 @@ final class ReaderModel {
 
     func go(to bookmark: Bookmark) async {
         guard let navigator, let locator = Self.locator(fromJSON: bookmark.locatorJSON) else { return }
+        hideChromeForJump()
         await navigator.go(to: locator)
+    }
+
+    /// A jump from a drawer hides the bars as it starts, so the page shows whole, and not later, when Readium
+    /// reports the move, by which time the reader may have shown them again.
+    private func hideChromeForJump() {
+        dragTurnsPage = false
+        chromeVisible = false
     }
 
     private func observeBookmarks() {
@@ -403,7 +420,9 @@ final class ReaderModel {
     // MARK: Contents (P5.6) and progress (P5.7)
 
     func go(to entry: ContentsEntry) async {
-        await navigator?.go(to: entry.link)
+        guard let navigator else { return }
+        hideChromeForJump()
+        await navigator.go(to: entry.link)
     }
 
     /// The title of the chapter the page on screen is in.
@@ -430,12 +449,13 @@ final class ReaderModel {
     }
 
     /// Moves to a point in the book, from the progress slider. The bars stay up so the reader sees where they are.
-    func jump(toProgression value: Double) async {
+    /// The slider shows the target at once, rather than waiting for the move: loading another chapter can take a
+    /// while, and Readium's `go(to:)` doesn't always return (P5.8). The next location report corrects it.
+    func jump(toProgression value: Double) {
         guard let navigator, let target = ReaderPositions.locator(in: positions, atProgression: value) else { return }
-        // Loading another chapter can take a while, and Readium reports the move once it's settled.
-        keepChromeUntil = .distantFuture
-        await navigator.go(to: target)
-        keepChromeUntil = Date().addingTimeInterval(1)
+        dragTurnsPage = false
+        progression = target.locations.totalProgression ?? value
+        Task { await navigator.go(to: target) }
     }
 
     func load() async {
@@ -654,13 +674,49 @@ final class ReaderNavigatorDelegate: NSObject, EPUBNavigatorDelegate {
     }
 }
 
-/// Hosts Readium's EPUB navigator in SwiftUI.
+/// Hosts Readium's EPUB navigator in SwiftUI, and says when the reader drags the book.
 struct ReaderContainerView: UIViewControllerRepresentable {
     let navigator: EPUBNavigatorViewController
+    let onDrag: @MainActor () -> Void
 
-    func makeUIViewController(context: Context) -> EPUBNavigatorViewController {
-        navigator
+    func makeCoordinator() -> ReaderDragObserver {
+        ReaderDragObserver()
     }
 
-    func updateUIViewController(_ uiViewController: EPUBNavigatorViewController, context: Context) {}
+    func makeUIViewController(context: Context) -> EPUBNavigatorViewController {
+        context.coordinator.onDrag = onDrag
+        context.coordinator.attach(to: navigator.view)
+        return navigator
+    }
+
+    func updateUIViewController(_ uiViewController: EPUBNavigatorViewController, context: Context) {
+        context.coordinator.onDrag = onDrag
+    }
+}
+
+/// Watches for a drag on the book, which is how the reader turns a page with Readium's swipe, so a page turn can be
+/// told from Readium reporting a location again. It recognizes alongside Readium's and the web view's own gestures,
+/// and doesn't delay or cancel their touches.
+@MainActor
+final class ReaderDragObserver: NSObject, UIGestureRecognizerDelegate {
+    var onDrag: (@MainActor () -> Void)?
+
+    func attach(to view: UIView) {
+        let drag = UIPanGestureRecognizer(target: self, action: #selector(dragged(_:)))
+        drag.cancelsTouchesInView = false
+        drag.delaysTouchesEnded = false
+        drag.delegate = self
+        view.addGestureRecognizer(drag)
+    }
+
+    @objc private func dragged(_ recognizer: UIPanGestureRecognizer) {
+        if recognizer.state == .began { onDrag?() }
+    }
+
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        true
+    }
 }
