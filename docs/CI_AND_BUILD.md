@@ -35,6 +35,35 @@
 - Import into a temporary keychain created for the job, and delete it in an `if: always()` step. Never `echo` secrets; never upload them as artifacts.
 - Build: `xcodebuild archive` → `xcodebuild -exportArchive` with an `ExportOptions.plist` (method `app-store`) → upload with the App Store Connect API key (`xcrun altool --upload-app` or Apple's Transporter CLI; confirm which Apple currently recommends when implementing P6.6). Auto-increment `CURRENT_PROJECT_VERSION` from `github.run_number`.
 
+#### As implemented (P6.6)
+- **Triggers:** *Run workflow* on `main`, or pushing a `v*` tag. A first step fails the run unless it's on `main` or the tag's commit is in `main`, and the `release` environment's branch rule allows only `main` and `v*` tags. The job waits for the owner's approval (the environment's required reviewer) before it can read any secret. One release runs at a time and is never cancelled halfway.
+- **Signing is manual** (no cloud signing, so the API key needs only the *App Manager* role):
+  - `project.yml`'s **Release** config for the app target sets `CODE_SIGN_STYLE: Manual`, team `W4CBARCSFR`, identity *Apple Distribution*, and profile *Moth Team Profile*. These aren't secrets. Debug (CI's simulator builds) doesn't sign.
+  - *Install signing material* checks every secret is set, imports the `.p12` into a keychain made for the job (random password, masked), checks it holds an Apple Distribution identity, and installs the profile after checking its name matches `Config/ExportOptions.plist`. It writes the API key to the job's temporary folder. *Remove signing material* (`if: always()`) deletes the keychain, the key, and the profiles. Nothing is echoed or uploaded as an artifact.
+- **Build:** packages are resolved from `Package.resolved` only, as in CI. `xcodebuild archive -configuration Release -destination generic/platform=iOS` sets `CURRENT_PROJECT_VERSION` to the run number. The version shown to testers is `MARKETING_VERSION` in `project.yml`; raise it by hand for each new version. `scripts/check-compliance.sh` then checks the archived app.
+- **Upload:** `xcodebuild -exportArchive` with `Config/ExportOptions.plist` (method `app-store-connect`, destination `upload`, manual signing, symbols included, build number left alone) signs and uploads in one step, authenticated with the API key (`-authenticationKeyPath/-authenticationKeyID/-authenticationKeyIssuerID`). This is Xcode's own upload path, so `altool` isn't needed. TestFlight takes a few minutes to process each build.
+- **App icon:** `App/Resources/Assets.xcassets/AppIcon` is a single 1024×1024 PNG (a moth over a glowing open book), the size iOS 17 scales from. It must stay square and opaque (no alpha channel) with no rounded corners of its own: iOS rounds them, and App Store Connect rejects icons with transparency. Keep important artwork away from the corners.
+
+#### One-time setup (owner, P0.1a and P6.6)
+1. **App ID** (developer.apple.com → Certificates, Identifiers & Profiles → Identifiers): explicit, `io.github.nick-mccarthy.ereader`, with only **Data Protection** (*Complete Until First User Authentication*), matching `App/Ereader.entitlements`.
+2. **App record** (App Store Connect → Apps → New App): iOS, that bundle id, any SKU, Full Access.
+3. **Distribution certificate**, made without a Mac in a folder that isn't synced (for example `C:\apple-signing`), with Git for Windows' `openssl`:
+   - `openssl genrsa -out distribution.key 2048`, then `openssl req -new -key distribution.key -out distribution.csr -subj "/emailAddress=…/CN=…/C=…"`.
+   - Certificates → + → **Apple Distribution** → upload the CSR → download `distribution.cer`.
+   - `openssl x509 -inform DER -in distribution.cer -out distribution.pem`, then `openssl pkcs12 -export -inkey distribution.key -in distribution.pem -out distribution.p12 -name "Apple Distribution"` (choose an export password).
+4. **Provisioning profile:** Profiles → + → Distribution → **App Store Connect** → the App ID → the certificate → name **Moth Team Profile**. If you rename it, change `project.yml` and `Config/ExportOptions.plist` too.
+5. **API key:** App Store Connect → Users and Access → Integrations → App Store Connect API → Team key, role **App Manager**. Note the key id and issuer id; download the `.p8` (only once).
+6. **GitHub:** Settings → Environments → `release`, required reviewer = owner, deployment branches and tags = `main` and `v*`. Secrets there:
+
+   | Secret | Value |
+   |---|---|
+   | `DIST_CERT_P12` | the `.p12`, base64 (PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("…\distribution.p12")) \| Set-Clipboard`) |
+   | `DIST_CERT_PASSWORD` | its export password |
+   | `PROVISIONING_PROFILE` | the `.mobileprovision`, base64 (same command) |
+   | `ASC_KEY_ID`, `ASC_ISSUER_ID` | from the API key page |
+   | `ASC_KEY_P8` | the `.p8` file's text |
+7. Keep the key, `.p12`, password, and `.p8` in a password manager. The certificate lasts a year: repeat steps 3, 4, and 6 then (the profile has to be regenerated with the new certificate).
+
 ## Security rules for a public repository
 - Never use the `pull_request_target` trigger, and never expose secrets to workflows that build untrusted PR code.
 - Pin third-party actions to a full commit SHA (not a tag), and keep them to the essentials (`actions/checkout`, `actions/cache`, `actions/upload-artifact`).
