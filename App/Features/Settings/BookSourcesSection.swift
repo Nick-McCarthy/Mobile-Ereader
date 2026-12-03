@@ -57,9 +57,9 @@ struct BookSourcesSection: View {
             // A row rather than the section footer: the audit reports footers as not fully scaling with
             // Dynamic Type.
             Text("App Access is Read-Only")
-            .font(.footnote)
-            .foregroundStyle(.secondaryText)
-            .fixedSize(horizontal: false, vertical: true)
+                .font(.footnote)
+                .foregroundStyle(.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
         } header: {
             Text("Book Sources").foregroundStyle(.secondaryText)
         }
