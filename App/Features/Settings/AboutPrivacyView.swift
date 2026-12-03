@@ -4,9 +4,9 @@ import SwiftUI
 /// URL), open-source licences, and *Delete All App Data* (App Store guideline 5.1.1(v)).
 /// See docs/UI_SPEC.md#settings.
 struct AboutPrivacyView: View {
-    /// The hosted privacy policy. Nil until one is published (docs/SECURITY_AND_APP_STORE.md, open question 4 in
-    /// docs/ACTION_PLAN.md); the row is hidden meanwhile. Set it before TestFlight.
-    static let privacyPolicyURL: URL? = nil
+    /// The hosted privacy policy: `site/privacy/index.html`, published to GitHub Pages by `.github/workflows/pages.yml`
+    /// (docs/SECURITY_AND_APP_STORE.md). The row is hidden if this is nil.
+    static let privacyPolicyURL = URL(string: "https://nick-mccarthy.github.io/Mobile-Ereader/privacy/")
 
     @Environment(\.appEnvironment) private var environment
     @Environment(SyncCoordinator.self) private var sync
