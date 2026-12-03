@@ -229,6 +229,9 @@ struct AppEnvironment: Sendable {
                     ReaderPreferenceStore.storageKey,
                     CustomPageColours.storageKey,
                     OrientationLock.storageKey,
+                    AppAppearance.storageKey,
+                    AppAppearance.customBackgroundKey,
+                    AppAppearance.customTextKey,
                 ]
                 for key in keys {
                     UserDefaults.standard.removeObject(forKey: key)

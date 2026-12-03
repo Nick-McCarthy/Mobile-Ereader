@@ -23,11 +23,14 @@ struct SourceDetailView: View {
 
     var body: some View {
         Form {
-            if let source {
-                details(source)
-                actions(source)
+            ThemedRows {
+                if let source {
+                    details(source)
+                    actions(source)
+                }
             }
         }
+        .themedScreen()
         .navigationTitle(source?.kind.displayName ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in

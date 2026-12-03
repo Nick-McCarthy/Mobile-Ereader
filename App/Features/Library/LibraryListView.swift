@@ -14,12 +14,14 @@ struct LibraryListView: View {
 
     var body: some View {
         List(books) { book in
-            LibraryListRow(
-                book: book,
-                status: book.fileStatus(downloadProgress: downloadProgress[book.id]),
-                authorFormat: authorFormat,
-                files: files
-            )
+            ThemedRows(plain: true) {
+                LibraryListRow(
+                    book: book,
+                    status: book.fileStatus(downloadProgress: downloadProgress[book.id]),
+                    authorFormat: authorFormat,
+                    files: files
+                )
+            }
         }
         .listStyle(.plain)
     }

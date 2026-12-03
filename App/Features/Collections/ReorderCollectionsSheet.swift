@@ -13,16 +13,19 @@ struct ReorderCollectionsSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(collections) { collection in
-                    Text(collection.name)
-                        .accessibilityAction(named: "Move Up") { move(collection, by: -1) }
-                        .accessibilityAction(named: "Move Down") { move(collection, by: 1) }
-                }
-                .onMove { source, destination in
-                    collections.move(fromOffsets: source, toOffset: destination)
-                    save()
+                ThemedRows {
+                    ForEach(collections) { collection in
+                        Text(collection.name)
+                            .accessibilityAction(named: "Move Up") { move(collection, by: -1) }
+                            .accessibilityAction(named: "Move Down") { move(collection, by: 1) }
+                    }
+                    .onMove { source, destination in
+                        collections.move(fromOffsets: source, toOffset: destination)
+                        save()
+                    }
                 }
             }
+            .themedScreen()
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Reorder Collections")
             .navigationBarTitleDisplayMode(.inline)

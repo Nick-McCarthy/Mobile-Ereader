@@ -17,7 +17,8 @@ extension AuthorDisplayFormat {
 /// Settings › Library › *Author Names* (P4.3).
 struct AuthorFormatView: View {
     var body: some View {
-        Form { AuthorFormatSection() }
+        Form { ThemedRows { AuthorFormatSection() } }
+            .themedScreen()
             .navigationTitle("Author Names")
     }
 }

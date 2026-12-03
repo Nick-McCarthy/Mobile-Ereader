@@ -41,6 +41,7 @@ struct CollectionsView: View {
     var body: some View {
         NavigationStack {
             content
+                .themedScreen()
                 .safeAreaInset(edge: .top, spacing: 0) { modePicker }
                 .navigationTitle("Collections")
                 .navigationDestination(for: ShelfRoute.self) { route in shelfGrid(route) }
@@ -124,21 +125,23 @@ struct CollectionsView: View {
 
     private var collectionsList: some View {
         List {
-            ForEach(collections) { shelf in
-                CollapsibleBookSection(
-                    title: shelf.collection.name,
-                    books: shelf.books,
-                    isExpanded: expansion(shelf.id, in: $collapsedCollections),
-                    downloadProgress: downloadProgress,
-                    authorFormat: authorFormat,
-                    files: files,
-                    emptyMessage: "No books yet. Long-press a book in the library and choose Add to Collection.",
-                    seeAll: .collection(shelf.id)
-                ) {
-                    Button("Delete", systemImage: "trash", role: .destructive) {
-                        deletion = .collection(shelf.collection)
+            ThemedRows {
+                ForEach(collections) { shelf in
+                    CollapsibleBookSection(
+                        title: shelf.collection.name,
+                        books: shelf.books,
+                        isExpanded: expansion(shelf.id, in: $collapsedCollections),
+                        downloadProgress: downloadProgress,
+                        authorFormat: authorFormat,
+                        files: files,
+                        emptyMessage: "No books yet. Long-press a book in the library and choose Add to Collection.",
+                        seeAll: .collection(shelf.id)
+                    ) {
+                        Button("Delete", systemImage: "trash", role: .destructive) {
+                            deletion = .collection(shelf.collection)
+                        }
+                        Button("Rename", systemImage: "pencil") { prompt = .renameCollection(shelf.collection) }
                     }
-                    Button("Rename", systemImage: "pencil") { prompt = .renameCollection(shelf.collection) }
                 }
             }
         }
@@ -147,20 +150,22 @@ struct CollectionsView: View {
 
     private var seriesList: some View {
         List {
-            ForEach(series) { shelf in
-                CollapsibleBookSection(
-                    title: shelf.series.name,
-                    books: shelf.entries.map(\.book),
-                    isExpanded: expansion(shelf.id, in: $collapsedSeries),
-                    downloadProgress: downloadProgress,
-                    authorFormat: authorFormat,
-                    files: files,
-                    labels: shelf.labels,
-                    emptyMessage: "No books yet. Long-press a book in the library and choose Add to Series.",
-                    seeAll: .series(shelf.id)
-                ) {
-                    Button("Delete", systemImage: "trash", role: .destructive) { deletion = .series(shelf.series) }
-                    Button("Rename", systemImage: "pencil") { prompt = .renameSeries(shelf.series) }
+            ThemedRows {
+                ForEach(series) { shelf in
+                    CollapsibleBookSection(
+                        title: shelf.series.name,
+                        books: shelf.entries.map(\.book),
+                        isExpanded: expansion(shelf.id, in: $collapsedSeries),
+                        downloadProgress: downloadProgress,
+                        authorFormat: authorFormat,
+                        files: files,
+                        labels: shelf.labels,
+                        emptyMessage: "No books yet. Long-press a book in the library and choose Add to Series.",
+                        seeAll: .series(shelf.id)
+                    ) {
+                        Button("Delete", systemImage: "trash", role: .destructive) { deletion = .series(shelf.series) }
+                        Button("Rename", systemImage: "pencil") { prompt = .renameSeries(shelf.series) }
+                    }
                 }
             }
         }
@@ -271,6 +276,7 @@ private struct ShelfGridView: View {
                 )
             }
         }
+        .themedScreen()
         .navigationTitle(title)
     }
 }

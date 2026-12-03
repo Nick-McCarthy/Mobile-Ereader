@@ -6,7 +6,8 @@ App root: `TabView` — **Library** · **Collections** · **Settings**.
 
 ## All screens
 - **Secondary text** (authors, captions, empty-state descriptions) uses `.secondaryText` (`App/Features/SecondaryText.swift`), not the system `.secondary`, which falls just short of 4.5:1 contrast at small sizes.
-- **Tint and destructive text:** the app tint is `.accessibleAccent` (set on the `TabView`), and destructive buttons use `.foregroundStyle(.accessibleDestructive)`. Both meet 4.5:1 in light and dark mode; the system blue and red fall just short as text on grouped backgrounds.
+- **Tint and destructive text:** the app tint is `.accessibleAccent` (set on the `TabView` by `AppAppearanceModifier`; a sheet or cover that needs it again uses `.accessibleTint()`), and destructive buttons use `.foregroundStyle(.accessibleDestructive)`. Both meet 4.5:1 in light and dark mode; the system blue and red fall just short as text on grouped backgrounds.
+- **Appearance colours:** `.secondaryText`, `.accessibleAccent`, and `.accessibleDestructive` are shape styles that use the *Sepia* or *Custom* palette when one is chosen ([Appearance](#appearance)). So every screen outside the reader uses `.themedScreen()` on its list, form, or scroll view (or the tab's content), and wraps a list's or form's content in `ThemedRows` (`ThemedRows(plain: true)` for a plain list). A new screen needs both.
 - **Forms:**
   - Label/value rows use `InfoRow`, which styles the value with `.secondaryText` and combines both into one VoiceOver element, because a bare value such as "0.1.0" isn't a readable label.
   - Action buttons are text-only: a Form button with an icon keeps its label on one line, which the audit reports as clipped at large Dynamic Type sizes.
@@ -134,6 +135,7 @@ Grouped `Form`:
   - An inline picker (*As Stored* · *First Last* · *Last, First*, checkmarked) and a *Preview* row of two sample authors, one stored each way ("Ursula K. Le Guin" and "Stephenson, Neal"), so *As Stored* visibly differs from the other two. No footnote below them: the audit's larger text pushed one off screen in CI.
   - The choice is `@AppStorage(AuthorDisplayFormat.storageKey)`, the key every view reads, so the library, collections, series, and book details change at once. UI tests reset it at launch.
   - UI test: `SettingsLibraryTests.testAuthorFormatPreviewsAndAppliesAppWide` (preview, the row's value, and the library and Collections tab labels, plus an audit).
+- **Appearance** (a row of its own at the top level, after *Library*): see [Appearance](#appearance) below.
 - **Reading defaults** — default font, size, page colour (reader drawer edits per-session values; these are the starting defaults).
 - **Storage** — space used by downloads, *Remove All Downloads* (its confirmation says how many detached books will also be removed from the library).
 - **About & Privacy** — version, privacy policy link, open-source licences (acknowledgements for Readium and its dependencies, GRDB, ZIPFoundation), *Delete All App Data*.
@@ -144,3 +146,13 @@ Grouped `Form`:
   - *Open-Source Licences* lists every package in `Package.resolved` (Readium, GRDB, ZIPFoundation, and Readium's dependencies). Each opens its licence text, bundled as `App/Resources/Licenses/<identity>.txt`, copied from the package's repository at the pinned version. Update both when `Package.resolved` changes.
   - *Delete All App Data…* confirms ("Every book, collection, series, bookmark, and setting on this iPhone is deleted, and all sources are unlinked. Files in iCloud Drive, Dropbox, and OneDrive aren't changed. This can't be undone."), then stops any sync and waits until the engine has stopped writing (`SyncCoordinator.reset()`, and `SyncEngine.cancelAndWait()` again inside the eraser), runs `AppDataEraser.eraseAll()` (which also compacts the database file, so deleted rows can't be recovered from it), clears the app's UserDefaults domain, and returns to Settings. The app carries on with an empty library; no relaunch is needed.
   - UI tests: `SettingsStorageAboutTests` (sizes, licences, deleting everything, and audits in light and Dark Mode).
+
+## Appearance
+
+Settings › Appearance, added at the owner's request: the colours of the app outside the reader, offered like the reader's page colours. The reader keeps its own page colour, and its controls keep the system colours (`ReaderView` clears the palette), though they follow the light or dark choice.
+- *System* (the default) follows the iPhone; *White* and *Dark* make the app light or dark (`preferredColorScheme`), with the system colours.
+- *Sepia* uses the reader's sepia page and text (`#FAF4E8`, `#121212`).
+- *Custom* adds *Background* and *Text* colour pickers, with the reader's contrast note below them (a warning under 4.5:1). Its colours are kept while another appearance is chosen.
+- For *Sepia* and *Custom*, `AppPalette` (Core) derives the rest from the two colours: rows set off from the background (lighter on a light one, a touch lighter on a dark one, or the background itself if the text wouldn't read on lighter rows), secondary text up to a quarter of the way to the background, and the app's blue and red for buttons. Each keeps 4.5:1 against both the background and the rows where it can, and is the text colour where it can't. The system's own parts (bars, menus, alerts, the keyboard) are made light or dark to match the background; they can't take custom colours.
+- Stored in `@AppStorage` (`appAppearance`, `appCustomBackground`, `appCustomText`); UI tests reset them at launch.
+- Tests: `AppPaletteTests` (Core: mixing, contrast of every derived colour on both backgrounds, fallbacks) and the UI test `AppearanceTests.testEachAppearanceIsReadable` (each appearance chosen in turn, the Appearance screen and the library audited, screenshots kept).

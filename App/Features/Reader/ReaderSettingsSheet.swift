@@ -38,7 +38,7 @@ struct ReaderSettingsSheet: View {
                 }
             }
         }
-        .tint(.accessibleAccent)
+        .accessibleTint()
     }
 }
 

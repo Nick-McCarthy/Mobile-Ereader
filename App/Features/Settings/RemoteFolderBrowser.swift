@@ -44,25 +44,28 @@ private struct RemoteFolderList: View {
 
     var body: some View {
         List {
-            Section {
-                if let folder {
-                    Button("Use This Folder") { onChoose(folder) }
-                } else {
-                    Button("Use Whole \(kind.serviceName)") { onChoose(.root) }
+            ThemedRows {
+                Section {
+                    if let folder {
+                        Button("Use This Folder") { onChoose(folder) }
+                    } else {
+                        Button("Use Whole \(kind.serviceName)") { onChoose(.root) }
+                    }
+                } header: {
+                    Text(folder?.displayPath ?? "/").foregroundStyle(.secondaryText)
                 }
-            } header: {
-                Text(folder?.displayPath ?? "/").foregroundStyle(.secondaryText)
+                Section {
+                    folders
+                } header: {
+                    Text("Folders").foregroundStyle(.secondaryText)
+                }
+                Text("Books in the folder you choose, and in every folder inside it, are added to your library.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Section {
-                folders
-            } header: {
-                Text("Folders").foregroundStyle(.secondaryText)
-            }
-            Text("Books in the folder you choose, and in every folder inside it, are added to your library.")
-                .font(.footnote)
-                .foregroundStyle(.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
         }
+        .themedScreen()
         .navigationTitle(folder?.name ?? kind.serviceName)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
