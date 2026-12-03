@@ -139,7 +139,7 @@ Spec: [`READER.md`](READER.md).
 - [x] **P5.2 Chrome & gestures** — tap toggles chrome; horizontal drag only turns pages (never toggles chrome); back button returns to library.
   *Done when:* XCUITest verifies tap shows chrome and swipe does not.
 - [x] **P5.3 "Aa" drawer — Font tab** — font family (incl. bundled fonts), size, line/letter/word/paragraph spacing.
-- [x] **P5.4 "Aa" drawer — Layout tab** — page colour/theme, continuous scrolling, alignment (+ hyphenation), orientation lock. *As built:* White, Sepia, Dark, and Black page colours; custom colours are P5.4a. See [`READER.md`](READER.md#as-implemented-p53p54).
+- [x] **P5.4 "Aa" drawer — Layout tab** — page colour/theme, continuous scrolling, alignment (+ hyphenation), orientation lock. *As built:* White, Sepia, and Dark page colours (Black was later dropped at the owner's request); custom colours are P5.4a. See [`READER.md`](READER.md#as-implemented-p53p54).
 - [x] **P5.4a Custom page colour** — a *Custom* page colour with background and text colour pickers (`EPUBPreferences.backgroundColor`, `textColor`), checked for contrast.
 - [x] **P5.5 Bookmarks** — add/remove bookmark button with filled state; bookmarks drawer (sorted, tap to jump, swipe to delete).
 - [x] **P5.6 Chapter navigation drawer** — nested TOC with current-chapter highlight.

@@ -11,8 +11,13 @@ enum ReaderPreferenceStore {
 
     static func load(from defaults: UserDefaults = .standard) -> EPUBPreferences {
         guard let data = defaults.data(forKey: storageKey),
-            let preferences = try? JSONDecoder().decode(EPUBPreferences.self, from: data)
+            var preferences = try? JSONDecoder().decode(EPUBPreferences.self, from: data)
         else { return EPUBPreferences() }
+        // The dropped *Black* page colour was the dark theme on a black background, with no text colour (only
+        // *Custom* sets one). It becomes *Dark*.
+        if preferences.theme == .dark, preferences.textColor == nil, preferences.backgroundColor != nil {
+            preferences.backgroundColor = nil
+        }
         return preferences
     }
 
@@ -161,7 +166,7 @@ final class ReaderPreferencesModel {
                 editor.backgroundColor.set(ReadiumNavigator.Color(rawValue: custom.background))
                 editor.textColor.set(ReadiumNavigator.Color(rawValue: custom.text))
             } else {
-                editor.backgroundColor.set(colour.backgroundColor)
+                editor.backgroundColor.set(nil)
                 editor.textColor.set(nil)
             }
         }
@@ -214,10 +219,10 @@ final class ReaderPreferencesModel {
     }
 }
 
-/// The page colours offered: Readium's three themes, black for OLED screens (the dark theme on black), and the
-/// reader's own background and text colours (P5.4a).
+/// The page colours offered: Readium's three themes and the reader's own background and text colours (P5.4a).
+/// (A *Black* page colour, the dark theme on black, was dropped at the owner's request as too close to *Dark*.)
 enum PageColour: String, CaseIterable, Identifiable {
-    case white, sepia, dark, black, custom
+    case white, sepia, dark, custom
 
     var id: Self { self }
 
@@ -226,7 +231,6 @@ enum PageColour: String, CaseIterable, Identifiable {
         case .white: "White"
         case .sepia: "Sepia"
         case .dark: "Dark"
-        case .black: "Black"
         case .custom: "Custom"
         }
     }
@@ -235,12 +239,8 @@ enum PageColour: String, CaseIterable, Identifiable {
         switch self {
         case .white, .custom: nil
         case .sepia: .sepia
-        case .dark, .black: .dark
+        case .dark: .dark
         }
-    }
-
-    var backgroundColor: ReadiumNavigator.Color? {
-        self == .black ? ReadiumNavigator.Color(hex: "#000000") : nil
     }
 
     init(_ preferences: EPUBPreferences) {
@@ -251,7 +251,7 @@ enum PageColour: String, CaseIterable, Identifiable {
         }
         switch preferences.theme {
         case .sepia: self = .sepia
-        case .dark: self = preferences.backgroundColor == nil ? .dark : .black
+        case .dark: self = .dark
         case .light, nil: self = .white
         }
     }
