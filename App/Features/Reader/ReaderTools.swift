@@ -330,14 +330,16 @@ struct ReaderContentsSheet: View {
 // MARK: - Progress (P5.7)
 
 /// The bottom bar: a slider through the book, the chapter on screen, and the percentage read. While the slider is
-/// dragged, a preview shows where it would go; the book moves only when it's let go, so the web view isn't asked to
-/// lay out every page on the way.
+/// dragged, that line shows where it would go (the chapter and percentage at that point); the book moves only when
+/// it's let go, so the web view isn't asked to lay out every page on the way.
 struct ReaderProgressBar: View {
     let model: ReaderModel
     @State private var dragValue: Double?
 
     var body: some View {
         let value = dragValue ?? model.progression
+        // While dragging, the chapter at that point; otherwise the chapter on screen.
+        let chapter: String? = dragValue.map { model.chapterTitle(atProgression: $0) } ?? model.currentChapterTitle
         VStack(spacing: 4) {
             Slider(
                 value: Binding(get: { dragValue ?? model.progression }, set: { dragValue = $0 }),
@@ -363,7 +365,7 @@ struct ReaderProgressBar: View {
             .accessibilityIdentifier("reader-progress-slider")
             HStack(alignment: .firstTextBaseline) {
                 // The chapter wraps rather than being cut off; the percentage keeps its full width.
-                if let chapter = model.currentChapterTitle {
+                if let chapter {
                     Text(verbatim: chapter)
                 }
                 Spacer(minLength: 8)
@@ -379,11 +381,6 @@ struct ReaderProgressBar: View {
         .padding(.horizontal)
         .padding(.vertical, 8)
         .background(.bar)
-        .overlay(alignment: .top) {
-            if let dragValue {
-                preview(dragValue)
-            }
-        }
     }
 
     private func percent(_ value: Double) -> String {
@@ -396,23 +393,5 @@ struct ReaderProgressBar: View {
         } else {
             Text(percent(value))
         }
-    }
-
-    /// Where the slider would go: the percentage and that point's chapter, above the bar.
-    private func preview(_ value: Double) -> some View {
-        VStack(spacing: 2) {
-            Text(percent(value)).font(.headline).monospacedDigit()
-            if let chapter = model.chapterTitle(atProgression: value) {
-                Text(verbatim: chapter).font(.footnote).lineLimit(2).multilineTextAlignment(.center)
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(SwiftUI.Color(uiColor: .secondarySystemBackground), in: .rect(cornerRadius: 10))
-        .shadow(radius: 4)
-        .alignmentGuide(.top) { $0[.bottom] + 8 }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .accessibilityIdentifier("reader-progress-preview")
     }
 }

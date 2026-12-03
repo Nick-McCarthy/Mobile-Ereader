@@ -56,16 +56,10 @@ struct BookSourcesSection: View {
             syncButton
             // A row rather than the section footer: the audit reports footers as not fully scaling with
             // Dynamic Type.
-            Text(
-                """
-                Access is read-only: the app never changes your files, and nothing is sent anywhere except the \
-                service you link. iCloud Drive / Files also works with other file providers you have installed, \
-                such as Google Drive.
-                """
-            )
-            .font(.footnote)
-            .foregroundStyle(.secondaryText)
-            .fixedSize(horizontal: false, vertical: true)
+            Text("App Access is Read-Only")
+                .font(.footnote)
+                .foregroundStyle(.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
         } header: {
             Text("Book Sources").foregroundStyle(.secondaryText)
         }
