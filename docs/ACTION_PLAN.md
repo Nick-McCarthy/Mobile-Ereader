@@ -155,8 +155,9 @@ Spec: [`READER.md`](READER.md).
 - [ ] **P6.3 Offline behaviour** — downloaded books fully usable in airplane mode; clear messaging for undownloaded ones.
 - [ ] **P6.4 Provider approvals** — apply for Dropbox production status; complete Microsoft publisher verification. Both are free. See [`SECURITY_AND_APP_STORE.md`](SECURITY_AND_APP_STORE.md#provider-requirements).
 - [ ] **P6.5 App Store assets** — icon, screenshots (no copyrighted covers), privacy label, privacy policy page, reviewer notes + demo account.
+  *Status:* the icon is done (the owner's moth-and-book artwork, in `Assets.xcassets/AppIcon`, with P6.6). The rest is still to do.
 - [ ] **P6.6 Release workflow** — `release.yml` per [`CI_AND_BUILD.md`](CI_AND_BUILD.md#githubworkflowsreleaseyml-manual-workflow_dispatch-or-v-tags-on-main-only): signing secrets in a protected `release` environment, archive, export, upload to TestFlight. Set this up early (after Phase 1) so the owner can test on a real iPhone throughout.
-  *Status:* written (`release.yml`, `Config/ExportOptions.plist`, Release signing in `project.yml`, a placeholder app icon). The owner registered the App ID, the App Store Connect app, the distribution certificate, and the *Moth Team Profile* profile, and holds the API key; setup steps are in [`CI_AND_BUILD.md`](CI_AND_BUILD.md#one-time-setup-owner-p01a-and-p66). Tick this once a run from `main` has put a build in TestFlight.
+  *Status:* written (`release.yml`, `Config/ExportOptions.plist`, Release signing in `project.yml`, the app icon). The owner registered the App ID, the App Store Connect app, the distribution certificate, and the *Moth Team Profile* profile, and holds the API key; setup steps are in [`CI_AND_BUILD.md`](CI_AND_BUILD.md#one-time-setup-owner-p01a-and-p66). Tick this once a run from `main` has put a build in TestFlight.
 - [ ] **P6.7 TestFlight beta → App Store submission.**
 
 ## Later / nice-to-have (not in concept, don't build without asking)
