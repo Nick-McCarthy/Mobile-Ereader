@@ -160,8 +160,26 @@ jobs:
           done
           rm -f "$PROFILE" "$RUNNER_TEMP/profile.plist"
 
+          # Xcode reads the API key only as an exact PEM file, so it's rebuilt from what was pasted: the file's
+          # text with or without its BEGIN / END lines, with line breaks lost or changed, or the file in base64.
+          P8_HOWTO="Paste the whole AuthKey_<id>.p8 file, opened in Notepad, including its BEGIN and END lines."
+          p8_body() { sed 's/-----[A-Z ]*-----//g' | tr -d ' \t\r\n'; }
+          KEY_BODY=$(printf '%s' "$ASC_KEY_P8" | p8_body)
+          if printf '%s' "$KEY_BODY" | base64 --decode 2> /dev/null | head -c 10 | grep -q -- '-----BEGIN'; then
+            KEY_BODY=$(printf '%s' "$KEY_BODY" | base64 --decode | p8_body)
+          fi
+          if [ -z "$KEY_BODY" ] || printf '%s' "$KEY_BODY" | LC_ALL=C grep -q '[^A-Za-z0-9+/=]' ||
+            [ $(( ${#KEY_BODY} % 4 )) -ne 0 ] ||
+            [ "$(printf '%s' "$KEY_BODY" | base64 --decode 2> /dev/null | head -c 1 | od -An -tx1 | tr -d ' \n')" != "30" ]; then
+            echo "::error::ASC_KEY_P8 isn't a .p8 private key (${#KEY_BODY} key characters). $P8_HOWTO"
+            exit 1
+          fi
           mkdir -p "$RUNNER_TEMP/private_keys"
-          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          {
+            echo "-----BEGIN PRIVATE KEY-----"
+            printf '%s\n' "$KEY_BODY" | fold -w 64
+            echo "-----END PRIVATE KEY-----"
+          } > "$RUNNER_TEMP/private_keys/AuthKey_${ASC_KEY_ID}.p8"
           chmod 600 "$RUNNER_TEMP/private_keys/AuthKey_${ASC_KEY_ID}.p8"
 
       # Package.resolved pins every package, as in CI.
