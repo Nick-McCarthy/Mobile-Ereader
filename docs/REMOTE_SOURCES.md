@@ -72,12 +72,24 @@ As implemented (P2.1, `RemoteSources/RemoteSource.swift`):
 - All HTTP goes through `HTTPClient` (`URLSession.ephemeralClient`: no cookies, cache, or stored credentials), so tests use recorded responses and never reach the network.
 
 ### Dropbox specifics
-- App Console: **Scoped access**, **Full Dropbox** access type (so the user can choose any folder). Enable only the three read scopes above. Redirect URI: `db-<APP_KEY>://2/token` (register the URL scheme in `Info.plist`).
+- App Console: **Scoped access**, **Full Dropbox** access type (so the user can choose any folder). Enable only the three read scopes above. Redirect URI: `db-<APP_KEY>://2/token`. `ASWebAuthenticationSession` receives the callback itself, so the scheme needs no `CFBundleURLTypes` entry in `Info.plist`.
 - Authorise: `https://www.dropbox.com/oauth2/authorize?client_id=…&response_type=code&code_challenge=…&code_challenge_method=S256&token_access_type=offline&redirect_uri=…`. Token: `POST https://api.dropboxapi.com/oauth2/token`.
 - **Development mode** caps how many users can link and sets a deadline to apply for production once usage grows. Check the current limits in the App Console. Production approval is a free review of how the app uses the API. No security assessment.
 - Folder browser: `POST /2/files/list_folder` `{ "path": "" }` (root is the empty string), filter `.tag == "folder"`.
 - Sync: `POST /2/files/list_folder` `{ "path": "<root path or id>", "recursive": true, "include_deleted": false, "limit": 2000 }`, then page with `/2/files/list_folder/continue`. **Save the final `cursor`**: the next sync calls `/continue` with it and receives only changes, including `deleted` entries. Handle `reset` errors by doing a full listing. Use `id` (`id:…`) as `remoteId`; it survives renames and moves.
 - Download: `POST https://content.dropboxapi.com/2/files/download` with header `Dropbox-API-Arg: {"path":"id:…"}`. Supports `Range` for metadata reads.
+
+#### As implemented (P2.5, `RemoteSources/Dropbox`)
+- `DropboxRemoteSource(appKey:sourceId:store:http:authenticator:)`. Its tokens are kept under `sourceId`; when linking, that's the id the new `library_source` row will have.
+- `link()` signs in (`token_access_type=offline`, so there's a refresh token), saves the tokens, and labels the account with `users/get_current_account` (email, else display name). A failed label doesn't fail the link. `unlink()` revokes (`/2/auth/token/revoke`, best effort) and deletes the tokens.
+- Every API call goes through `AuthorizedHTTP` (`RemoteSources/AuthorizedHTTP.swift`): bearer token; on `401` one forced refresh and retry; a second `401`, or a refresh Dropbox rejects, is `needsRelink`; `429` / `503` is `rateLimited` with `Retry-After`. Errors carry the status only, never the body.
+- `listFolders(in:)`: non-recursive `list_folder` (with `/continue`), folders only, sorted by name. A folder's id is its `id:`.
+- `enumerateEPUBs`:
+  - No cursor: `.reset`, then a recursive `list_folder` of the root (`""` for the whole Dropbox), page by page, then the last cursor.
+  - With a cursor: `/continue` from it, upserting changed `.epub` files. A `deleted` entry carries only a path, not the `id:` the book is stored under, and a deleted folder is one entry for all its books, so a change list with any deletion is dropped for a full listing (which flags what's gone). A `reset/` error does the same.
+  - `version` is `content_hash` (else `rev`).
+- Reading: `files/download` with the id in an ASCII-escaped `Dropbox-API-Arg` header. Ranged reads send `Range`; a `200` is `ByteRangeError.rangeNotSupported`. A `409` (path not found) is `notFound`. The download is written in one atomic step.
+- Every request is a read: tests check the endpoints against an allow-list.
 
 ### OneDrive specifics
 - Entra app registration: *Accounts in any organizational directory and personal Microsoft accounts*; platform **iOS/macOS** (public client) with redirect `msauth.<bundle-id>://auth`. Delegated permissions `Files.Read`, `User.Read`, `offline_access`, all user-consentable. Complete **publisher verification** (free, needs a Microsoft Partner Network ID) before public release so the consent screen doesn't say "unverified". Some organisations block consent to unverified apps.
@@ -86,6 +98,15 @@ As implemented (P2.1, `RemoteSources/RemoteSource.swift`):
 - Sync (baseline): breadth-first walk of `children` from the root item, keeping entries whose name ends in `.epub`. Track visited ids.
 - Sync (optimisation): `GET /me/drive/items/{rootId}/delta`, saving the `@odata.deltaLink` as the cursor. Folder-scoped delta is supported on personal OneDrive. For work/school accounts fall back to the BFS walk (or root-level delta filtered by `parentReference.path`). Handle `410 Gone` / resync responses with a full walk.
 - Download: `GET /me/drive/items/{id}/content` returns a 302 to a short-lived pre-authenticated URL (also available as `@microsoft.graph.downloadUrl`). Ranged GETs work on that URL. Don't send the bearer token to the redirected host.
+
+#### As implemented (P2.6, `RemoteSources/OneDrive`)
+- `OneDriveRemoteSource(clientId:bundleIdentifier:sourceId:store:http:authenticator:)`. The redirect is `msauth.<bundle id>://auth`; like Dropbox's, it needs no `Info.plist` URL type.
+- `link()` signs in and labels the account from `/me` (mail, else user principal name, else display name). `unlink()` only deletes the tokens (no request: Microsoft has no per-token revoke for these apps).
+- API calls use `AuthorizedHTTP`, as for Dropbox. `404` / `410` is `notFound`.
+- `listFolders(in:)`: `children` of the folder (`/me/drive/root/children` at the top), `$top=200`, following `@odata.nextLink`, folders only, sorted.
+- `enumerateEPUBs`: always the baseline breadth-first walk (`.reset`, every `.epub`, then a `walk:<time>` cursor that isn't used), tracking visited ids. It works for every kind of account; `delta` for personal accounts is left for later. `version` is `cTag` (else `eTag`).
+- A next-page link is followed only if it's HTTPS on `graph.microsoft.com`, since the bearer token goes with it; anything else is `RemoteHTTPError.untrustedURL`.
+- Reading: the item's `@microsoft.graph.downloadUrl` (HTTPS only), fetched with the token; the file itself, whole or ranged, is fetched **without** it. The ranged reader keeps the address and fetches it again once if it has expired (`401` / `403`).
 
 ### iCloud Drive / Files specifics
 - No sign-in and no iCloud entitlement needed: the user picks a folder with `UIDocumentPickerViewController(forOpeningContentTypes: [.folder])`. The picker opens at iCloud Drive but also shows other installed file providers (Google Drive, Box, and so on). Label the option **"iCloud Drive / Files"** because that's a free bonus path for Google Drive users.
@@ -115,8 +136,15 @@ As implemented (P2.1, `RemoteSources/RemoteSource.swift`):
   - Offline, a coordinated read of a file that isn't on the device waits for iCloud indefinitely. Cancelling the download (tapping the book again) cancels the coordinator, so the wait ends with `CancellationError` (P6.3).
 - Tests run against a temporary folder tree with placeholder names (`RemoteSourcesTests/FilesRemoteSourceTests`).
 
-### Linking in the app (P2.8, `LibraryServices/BookSources.swift`)
-- `BookSources.remote(for:)` builds the adapter for a linked source: `FilesRemoteSource(bookmark:)` for iCloud, nil for Dropbox and OneDrive until their adapters exist. `syncTargets(for:)` skips sources without an adapter, and `isAvailable(_:)` tells Settings which rows can be linked.
+### Linking in the app (P2.8, P2.5, P2.6, `LibraryServices/BookSources.swift`)
+- `BookSources(sources:apps:tokenStores:http:authenticator:)`. `OAuthApps` holds the Dropbox app key, the Microsoft client id, and the bundle id. The app reads them from `Info.plist` (`DropboxAppKey`, `MicrosoftClientID`, filled from `DROPBOX_APP_KEY` / `MICROSOFT_CLIENT_ID` in `Config/Secrets.xcconfig`, which CI writes from repository variables). An empty value counts as missing.
+- `isAvailable(_:)` tells Settings which rows can be linked: iCloud always; Dropbox and OneDrive when their identifier is set and there's a token store (the Keychain; none in UI tests). A build without the identifiers shows those rows as "Not available in this build".
+- `remote(for:)` builds the adapter for a linked source: `FilesRemoteSource(bookmark:)` for iCloud, `DropboxRemoteSource` / `OneDriveRemoteSource` with the source's id for the others. `syncTargets(for:)` skips sources without an adapter.
+- Dropbox and OneDrive link in two steps, so tokens are never left without a source:
+  - `signIn(to:)` refuses a service that's linked already, then signs in under a new source id and returns a `PendingLink` (the id, the account, and the adapter).
+  - The user picks a folder with the pending link's adapter (the folder browser below), then `finishLinking(_:folder:)` saves the source (`rootId` = folder id, `""` for the whole drive). If saving fails, it signs out.
+  - Backing out of the browser calls `cancelLinking(_:)`, which signs out.
+- `signInAgain(_:)` signs in again for a source that's `needsRelink`, keeping its folder; the next sync puts the status back to OK. `changeFolder(of:to: RemoteFolder)` saves another folder and clears the cursor.
 - `linkFolder(at:)` takes the security-scoped folder URL from the system picker and saves an iCloud source: label = folder name, root id `""`, the bookmark, display path `/<name>`.
 - `changeFolder(of:to:)` saves a new bookmark and path (and clears the cursor). The same action re-links a folder after `needsRelink`.
 - `saveRefreshedBookmarks(_:)` runs after each sync and saves a bookmark the adapter re-created because the old one was stale (`LibrarySourceRepository.saveRootBookmark`).
@@ -124,6 +152,7 @@ As implemented (P2.1, `RemoteSources/RemoteSource.swift`):
 
 ## Folder browser
 - Dropbox and OneDrive: an in-app browser with breadcrumbs, a *This Folder* button, and a *Whole Dropbox/OneDrive* shortcut. Persist the folder id and display path to `library_source`.
+  *As implemented (P2.5):* `RemoteFolderBrowser` (App, Settings) is a sheet with a `NavigationStack` of `RemoteSource.listFolders(in:)` screens: one per folder, so the back button and each screen's path header work as breadcrumbs. The top screen offers *Use Whole Dropbox* / *Use Whole OneDrive*; the others *Use This Folder*. It can only be closed with *Cancel* or a choice (swipe-down is off), so a pending link is always finished or signed out. Errors show a message and *Try Again*.
 - iCloud Drive / Files: the system folder picker.
 
 ## Sync algorithm (`SyncEngine` actor, provider-agnostic)
@@ -192,4 +221,5 @@ The confirmation dialog for *Unlink* states the outcome up front: "N books that 
 ## Testing
 - Each adapter has a fake: `FakeRemoteSource` (configurable tree, pagination, cursors, deletions, 429s, auth expiry) for `SyncEngine` tests. It lives in the `RemoteSourcesTesting` package target, which only test targets depend on. Paths double as remote ids; `putFile` / `removeFile` change the tree, and `rateLimitNext`, `expireAuth`, `invalidateCursors`, and `failEnumeration(afterPages:)` inject failures. Its ranged reader counts reads (`rangeReadCount`). The P2.3 "≤5 reads per book" check lives in `EPUBMetadataTests/RemoteZipReaderTests` and uses its own counting reader. Adapters whose server answers a ranged request with `200` should throw `ByteRangeError.rangeNotSupported`, which makes `EPUBMetadataReader` fall back to a full download.
 - Adapter unit tests decode recorded **sanitised** JSON fixtures of Dropbox and Graph responses. Never hit real APIs in CI. Never commit real tokens or account data.
+  *As implemented:* `RemoteSourcesTests/DropboxRemoteSourceTests` and `OneDriveRemoteSourceTests` use `ScriptedHTTP`, which answers each method + host + path with queued replies written from each provider's documented response shapes (made-up ids, names, and tokens) and records every request. They cover sign-in and the account label, paging, a full listing, changes since a cursor, deletion and `reset` falling back to a full listing, the breadth-first walk, `401` refresh-and-retry, a second `401` and a rejected refresh (`needsRelink`), `429` with `Retry-After`, ranged and whole downloads (headers, `200` to a ranged request, a missing file), untrusted next-page and download links, no bearer token on OneDrive's download host, and unlink (Dropbox revokes; OneDrive sends nothing). `LibraryServicesTests/RemoteLinkingTests` covers availability and the two-step link.
 - The iCloud adapter is tested against a temporary local directory tree (including fake `.icloud` placeholder names).

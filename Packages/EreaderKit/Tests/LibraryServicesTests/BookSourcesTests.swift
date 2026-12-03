@@ -52,11 +52,11 @@ struct BookSourcesTests {
         #expect(try await repositories.sources.source(kind: .iCloud) == nil)
     }
 
-    @Test("Only iCloud has an adapter in this version")
+    @Test("Without the app's Dropbox and Microsoft registrations, only iCloud has an adapter")
     func adapters() {
-        #expect(BookSources.isAvailable(.iCloud))
-        #expect(!BookSources.isAvailable(.dropbox))
-        #expect(!BookSources.isAvailable(.oneDrive))
+        #expect(bookSources.isAvailable(.iCloud))
+        #expect(!bookSources.isAvailable(.dropbox))
+        #expect(!bookSources.isAvailable(.oneDrive))
         let dropbox = LibrarySource(kind: .dropbox)
         let iCloud = LibrarySource(kind: .iCloud, rootBookmark: Data([1]))
         #expect(bookSources.remote(for: dropbox) == nil)

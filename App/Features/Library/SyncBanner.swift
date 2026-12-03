@@ -19,7 +19,11 @@ struct SyncBanner: View {
             } else if let source = needingRelink.first {
                 banner {
                     Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
-                    Text("\(source.kind.serviceName) needs to be linked again. Open Settings to choose the folder.")
+                    if source.kind == .iCloud {
+                        Text("\(source.kind.serviceName) needs to be linked again. Open Settings to choose the folder.")
+                    } else {
+                        Text("\(source.kind.serviceName) needs to be linked again. Open Settings to sign in.")
+                    }
                 }
             }
         }

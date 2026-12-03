@@ -3,6 +3,7 @@ import Core
 import Foundation
 import LibraryServices
 import Persistence
+import RemoteSources
 import SwiftUI
 
 /// Everything the features need, built once at launch. See docs/ARCHITECTURE.md#runtime-architecture.
@@ -43,7 +44,9 @@ struct AppEnvironment: Sendable {
         usesKeychain: Bool = true,
         uiTestSeedBooks: [Book] = [],
         uiTestLinkedFolder: URL? = nil,
-        uiTestBookFile: Data? = nil
+        uiTestBookFile: Data? = nil,
+        oauthApps: OAuthApps = .none,
+        authenticator: (any WebAuthenticator)? = nil
     ) {
         self.repositories = DatabaseRepositories(database: database)
         self.files = files
@@ -53,7 +56,12 @@ struct AppEnvironment: Sendable {
         self.tokenCleanup = stores.map { OrphanedTokenCleanup(sources: sources, stores: $0) }
         self.uiTestSeedBooks = uiTestSeedBooks
         self.detachedBookCheck = DetachedBookCheck(books: repositories.books, files: files)
-        let bookSources = BookSources(sources: sources)
+        let bookSources = BookSources(
+            sources: sources,
+            apps: oauthApps,
+            tokenStores: stores ?? [:],
+            authenticator: authenticator
+        )
         self.bookSources = bookSources
         self.syncEngine = SyncEngine(
             books: repositories.books,
@@ -196,6 +204,7 @@ struct AppEnvironment: Sendable {
     /// so runs don't depend on each other.
     /// UI-test mode exists only in Debug builds (the UI tests build Debug), so a release build ships neither it nor
     /// the test books (A2.6, F2-G1).
+    @MainActor
     static func live(arguments: [String] = ProcessInfo.processInfo.arguments) throws -> AppEnvironment {
         #if DEBUG
             if arguments.contains("-UITestMode") {
@@ -240,7 +249,25 @@ struct AppEnvironment: Sendable {
                 )
             }
         #endif
-        return AppEnvironment(database: try AppDatabase.onDisk(at: AppDatabase.defaultURL()), files: try .standard())
+        return AppEnvironment(
+            database: try AppDatabase.onDisk(at: AppDatabase.defaultURL()),
+            files: try .standard(),
+            oauthApps: .bundled(),
+            authenticator: SystemWebAuthenticator()
+        )
+    }
+}
+
+extension OAuthApps {
+    /// The Dropbox and Microsoft registrations built into this copy of the app: Info.plist values filled from
+    /// `Config/Secrets.xcconfig` (repository variables in CI). Empty in a build without them, so those services
+    /// show as not available. See docs/REMOTE_SOURCES.md.
+    static func bundled(_ bundle: Bundle = .main) -> OAuthApps {
+        OAuthApps(
+            dropboxAppKey: bundle.object(forInfoDictionaryKey: "DropboxAppKey") as? String,
+            microsoftClientId: bundle.object(forInfoDictionaryKey: "MicrosoftClientID") as? String,
+            bundleIdentifier: bundle.bundleIdentifier ?? ""
+        )
     }
 }
 

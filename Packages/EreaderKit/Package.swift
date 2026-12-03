@@ -58,7 +58,7 @@ let package = Package(
         ),
         .testTarget(
             name: "RemoteSourcesTests",
-            dependencies: ["RemoteSources", "RemoteSourcesTesting"],
+            dependencies: ["Core", "RemoteSources", "RemoteSourcesTesting"],
             swiftSettings: strict
         ),
         .testTarget(name: "BookStorageTests", dependencies: ["BookStorage"], swiftSettings: strict),
