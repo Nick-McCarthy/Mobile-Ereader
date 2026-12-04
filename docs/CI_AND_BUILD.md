@@ -20,7 +20,7 @@
   Every run prints the resolved versions and uploads them as the **`package-resolved`** artifact. **To add or bump a package** (without a Mac): change the manifest, delete `Packages/EreaderKit/Package.resolved`, push, then commit the file from that run's `package-resolved` artifact. The run fails on purpose (*Require committed Package.resolved*) until it's committed.
 - Fail on Swift warnings in **our** code only: `SWIFT_TREAT_WARNINGS_AS_ERRORS: YES` in `project.yml` and `.treatAllWarnings(as: .error)` on every `EreaderKit` target. Don't pass it on the `xcodebuild` command line: it would also reach third-party packages, which Xcode builds with `-suppress-warnings`, and the two flags conflict.
 - <a id="what-runs-when"></a>**What runs when:** a pull request runs only what its changes need. The first step, `scripts/ci-scope.sh`, lists the files the pull request changes (the merge commit against its first parent, hence `fetch-depth: 2`) and sets `RUN_BUILD`:
-  - **Docs only** (`*.md`, `docs/`, `skills/`, `LICENSE`): both shards skip the build, package tests, and UI tests. Lint and the source compliance checks still run in *app*.
+  - **Docs only** (`*.md`, `docs/`, `skills/`, `site/`, `LICENSE`): both shards skip the build, package tests, and UI tests. Lint and the source compliance checks still run in *app*.
   - **Reader shard:** builds and runs its tests only when the pull request changes something they use: `App/Features/Reader/`, `App/Features/Library/` (`LibraryOpenTests` opens books from it), files directly in `App/` (entry point, environment, test books, `Info.plist`), `App/Resources/`, the reader test classes and `UITests/AuditSupport.swift`, the package manifest and `Package.resolved`, the `Core`, `Persistence`, `BookStorage`, `EPUBMetadata`, and `LibraryServices` sources, `project.yml`, `Config/`, the workflows, and `scripts/`. A change only to Settings, Collections, `RemoteSources`, or the other UI tests skips it.
   - **Pushes to `main` and manual runs always run everything**, so `main` is fully tested after every merge, and anything a pull request skipped wrongly shows up there. When in doubt, add a path to the reader list in `ci-scope.sh`.
   - A skipped shard still reports its check as passed (its heavy steps are skipped with `if: env.RUN_BUILD == 'true'`, not the job), so both check names always appear on a pull request.
@@ -63,6 +63,11 @@
    | `ASC_KEY_ID`, `ASC_ISSUER_ID` | from the API key page |
    | `ASC_KEY_P8` | the `.p8` file's text: open it in Notepad and copy all of it, BEGIN and END lines included (the release workflow rebuilds the PEM if line breaks get lost) |
 7. Keep the key, `.p12`, password, and `.p8` in a password manager. The certificate lasts a year: repeat steps 3, 4, and 6 then (the profile has to be regenerated with the new certificate).
+
+### `.github/workflows/pages.yml` (pushes to `main` that change `site/`, or by hand)
+- Publishes `site/` to GitHub Pages at <https://nick-mccarthy.github.io/Mobile-Ereader/>: the privacy policy (`site/privacy/index.html`, linked from Settings › About & Privacy) and a short home page. Plain HTML and one stylesheet, with nothing loaded from other sites.
+- Uses GitHub's own Pages actions, pinned by commit, in the `github-pages` environment. One-time setup (owner): **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+- A pull request that changes only `site/` builds nothing in CI (it counts as docs).
 
 ## Security rules for a public repository
 - Never use the `pull_request_target` trigger, and never expose secrets to workflows that build untrusted PR code.

@@ -5,7 +5,7 @@
 #   Run on the pull request's merge commit (checked out with fetch-depth: 2), whose first parent is the base.
 #
 # - Pushes to main and manual runs always run everything, so main is fully tested after every merge.
-# - A pull request that changes only docs (Markdown, docs/, skills/, LICENSE) builds nothing; lint and the source
+# - A pull request that changes only docs (Markdown, docs/, skills/, site/, LICENSE) builds nothing; lint and the source
 #   compliance checks still run.
 # - The reader shard builds only when the pull request changes something its tests use (READER_PATHS below).
 #   When in doubt a path belongs there: a wrongly skipped shard is caught only after merging.
@@ -30,7 +30,7 @@ sed 's/^/  /' <<< "$changed" >&2
 
 is_doc() {
     case "$1" in
-        *.md | docs/* | skills/* | LICENSE) return 0 ;;
+        *.md | docs/* | skills/* | site/* | LICENSE) return 0 ;;
         *) return 1 ;;
     esac
 }
