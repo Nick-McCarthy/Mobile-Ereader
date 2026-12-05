@@ -119,10 +119,10 @@ extension XCTestCase {
         return rowsCheckedAtLargeType.contains(element.label) || rowsCheckedAtLargeType.contains(element.identifier)
     }
 
-    /// The Dynamic Type check grows the text, which pushes lower rows off screen (book cells; collection headers,
-    /// *See All*, and empty-section messages; Settings' manage and licence rows), and the lazy grid or list then
-    /// unloads them, so the audit can't measure them and reports "Dynamic Type font sizes are partially
-    /// unsupported". The first row is the same view and is still checked, so only lower rows are skipped, along
+    /// The Dynamic Type check grows the text, which pushes lower rows off screen (book cells; the library's letter
+    /// bars, P3.8; collection headers, *See All*, and empty-section messages; Settings' manage and licence rows),
+    /// and the lazy grid or list then unloads them, so the audit can't measure them and reports "Dynamic Type font
+    /// sizes are partially unsupported". The first row is the same view and is still checked, so only lower rows are skipped, along
     /// with text inside a lower book cell. Those rows are still checked for everything else (contrast, clipping,
     /// hit area, labels). See docs/UI_SPEC.md#all-screens.
     @MainActor
@@ -133,7 +133,9 @@ extension XCTestCase {
     ) -> Bool {
         guard issue.auditType == .dynamicType, let element = issue.element else { return false }
         let rowIds = ["library-book", "collection-header", "see-all", "shelf-empty", "manage-row", "licence-row"]
-        if let firstRow, rowIds.contains(element.identifier), element.frame.minY > firstRow + 1 { return true }
+        let letterBar = element.identifier.hasPrefix("library-letter-") && element.identifier != "library-letter-index"
+        let isRow = rowIds.contains(element.identifier) || letterBar
+        if let firstRow, isRow, element.frame.minY > firstRow + 1 { return true }
         return lowerCells.contains { $0.insetBy(dx: -1, dy: -1).contains(element.frame) }
     }
 
