@@ -28,10 +28,12 @@ struct LibraryLetterSeparator: View {
 /// The A–Z index down the right edge of the library, when it's sorted by title or author (P3.8). Tapping a letter,
 /// or sliding a finger along the index, scrolls to that letter's books (or the next letter that has some). When the
 /// screen is too short for every letter, dots stand for the ones left out, and sliding still reaches each letter.
-/// VoiceOver reads it as one adjustable element: swipe up or down to move a letter at a time.
+/// VoiceOver reads it as one adjustable element: swipe up or down to move a letter at a time. It has the screen's
+/// own background, since the list's rows (and their covers) scroll under it and the letters must keep their contrast.
 struct LibraryLetterIndexBar: View {
     let sections: [LibraryLetterSection]
     let onSelect: (LibraryLetterSection.ID) -> Void
+    @Environment(\.appPalette) private var palette
     /// The letter under the finger, so a slide scrolls only when it reaches another letter.
     @State private var touched: String?
     /// The letter VoiceOver last moved to.
@@ -66,6 +68,7 @@ struct LibraryLetterIndexBar: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(width: width)
+        .background(palette.map { Color(rgb: $0.background) } ?? Color(uiColor: .systemBackground))
         .foregroundStyle(.accessibleAccent)
         .sensoryFeedback(.selection, trigger: touched) { _, new in new != nil }
     }
