@@ -1,19 +1,52 @@
 import BookStorage
 import Core
+import LibraryServices
 import Persistence
 import SwiftUI
 
 /// The library's list: small cover, title, author, where it comes from, publication year, reading progress, and
-/// download state.
+/// download state. Sorted by title or author, a letter bar heads each letter's books and an A–Z index runs down the
+/// right edge (P3.8).
 /// See docs/UI_SPEC.md#library.
 struct LibraryListView: View {
     let books: [Book]
     let downloadProgress: [Book.ID: Double]
     let authorFormat: AuthorDisplayFormat
     let files: BookFileStore?
+    /// The books split by first letter (`LibraryLetterIndex`), or nil for no letter bars or index.
+    var sections: [LibraryLetterSection]?
+    @Environment(\.appPalette) private var palette
 
     var body: some View {
-        List(books) { book in
+        ScrollViewReader { proxy in
+            List {
+                if let sections {
+                    ForEach(sections) { section in
+                        // A row, not a section header: its colours are the app's, and `scrollTo` finds it by id.
+                        LibraryLetterSeparator(letter: section.letter)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(LibraryLetterSeparator.background(palette))
+                            .listRowSeparator(.hidden)
+                            .id(LetterRowID(section: section.id))
+                        rows(books[section.range])
+                    }
+                } else {
+                    rows(books[...])
+                }
+            }
+            .listStyle(.plain)
+            // So a letter bar is as tall as its text, not the 44-point minimum row; book rows are taller anyway.
+            .environment(\.defaultMinListRowHeight, 0)
+            .safeAreaInset(edge: .trailing, spacing: 0) {
+                if let sections, sections.count > 1 {
+                    LibraryLetterIndexBar(sections: sections) { proxy.scrollTo(LetterRowID(section: $0), anchor: .top) }
+                }
+            }
+        }
+    }
+
+    private func rows(_ books: ArraySlice<Book>) -> some View {
+        ForEach(books) { book in
             ThemedRows(plain: true) {
                 LibraryListRow(
                     book: book,
@@ -23,8 +56,12 @@ struct LibraryListView: View {
                 )
             }
         }
-        .listStyle(.plain)
     }
+}
+
+/// A letter bar's id in the list, apart from the books' ids.
+private struct LetterRowID: Hashable {
+    let section: LibraryLetterSection.ID
 }
 
 private struct LibraryListRow: View {

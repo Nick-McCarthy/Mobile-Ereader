@@ -99,6 +99,7 @@ Prefer `UserDefaults` (`@AppStorage`) for simple prefs: author display format, l
   - *Downloaded / not downloaded*: `downloadState = 'downloaded'` first (toggle direction), then title
 - Reversing a sort (`LibraryQuery.reversed`) flips only the main key. Placeholder titles/authors, undated books, and never-opened books stay last either way.
 - `titleSort` is built by `TitleSortKey.make(from:)` (Core): case- and accent-folded, with a leading "the", "a", or "an" dropped unless nothing would remain.
+- The library's letter bars (P3.8) file a book under the first letter of the same keys: `titleSort`, or `ifnull(authorFamily, authorRaw)`; see `LibraryLetterIndex` and [`UI_SPEC.md`](UI_SPEC.md#library).
 
 ## Repositories
 Feature code reads and writes through the protocols in `Persistence/Repositories.swift`, never through GRDB directly. `DatabaseRepositories(database:)` bundles the GRDB implementations; tests and previews can substitute fakes.

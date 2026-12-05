@@ -1,11 +1,13 @@
 import BookStorage
 import Core
+import LibraryServices
 import Persistence
 import SwiftUI
 
 /// The library's grid: covers in adaptive columns of about 110 pt, title and author
 /// under each (wrapped, not truncated: the audit flags a line limit as clipping at large Dynamic Type sizes), and
-/// a download badge on the cover. The Collections tab's *See All* uses it too, with series numbers as labels.
+/// a download badge on the cover. Sorted by title or author, a letter bar heads each letter's books and an A–Z index
+/// runs down the right edge (P3.8). The Collections tab's *See All* uses it too, with series numbers as labels.
 /// See docs/UI_SPEC.md#library.
 struct LibraryGridView: View {
     let books: [Book]
@@ -14,25 +16,53 @@ struct LibraryGridView: View {
     let downloadProgress: [Book.ID: Double]
     let authorFormat: AuthorDisplayFormat
     let files: BookFileStore?
+    /// The books split by first letter (`LibraryLetterIndex`), or nil for no letter bars or index.
+    var sections: [LibraryLetterSection]?
     /// Not scaled with Dynamic Type: when larger type changes the column count, cells move to other rows, and the
     /// accessibility audit reports their text as not supporting Dynamic Type. Captions wrap instead, and the list
     /// view suits the largest sizes better.
     private let columnWidth: CGFloat = 110
 
     var body: some View {
-        ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: columnWidth), spacing: 16, alignment: .top)], spacing: 20) {
-                ForEach(books) { book in
-                    LibraryGridCell(
-                        book: book,
-                        label: labels[book.id],
-                        status: book.fileStatus(downloadProgress: downloadProgress[book.id]),
-                        authorFormat: authorFormat,
-                        files: files
-                    )
+        if let sections {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    // A grid per letter, in a stack whose ids `scrollTo` can reach even when the section isn't built.
+                    LazyVStack(spacing: 12, pinnedViews: [.sectionHeaders]) {
+                        ForEach(sections) { section in
+                            Section {
+                                grid(books[section.range]).padding(.horizontal).padding(.bottom, 8)
+                            } header: {
+                                LibraryLetterSeparator(letter: section.letter)
+                            }
+                        }
+                    }
+                    .padding(.vertical)
+                }
+                .safeAreaInset(edge: .trailing, spacing: 0) {
+                    if sections.count > 1 {
+                        LibraryLetterIndexBar(sections: sections) { proxy.scrollTo($0, anchor: .top) }
+                    }
                 }
             }
-            .padding()
+        } else {
+            ScrollView {
+                grid(books[...]).padding()
+            }
+        }
+    }
+
+    private func grid(_ books: ArraySlice<Book>) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: columnWidth), spacing: 16, alignment: .top)], spacing: 20) {
+            ForEach(books) { book in
+                LibraryGridCell(
+                    book: book,
+                    label: labels[book.id],
+                    status: book.fileStatus(downloadProgress: downloadProgress[book.id]),
+                    authorFormat: authorFormat,
+                    files: files
+                )
+            }
         }
     }
 }
