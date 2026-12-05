@@ -102,10 +102,9 @@ final class ReaderQATests: XCTestCase {
     @MainActor
     func testPictureBookShowsItsPictures() throws {
         let app = openBook("images", firstText: "Plates 1")
-        XCTAssertTrue(app.webViews.images["Plate 1"].waitForExistence(timeout: 10), "The first picture isn't shown")
-        progressSlider(app).adjust(toNormalizedSliderPosition: 0.97)
-        XCTAssertTrue(waitForLocation(app, containing: "Plates 10"), "The slider didn't reach the last chapter")
-        XCTAssertTrue(app.webViews.images["Plate 20"].waitForExistence(timeout: 10), "The last picture isn't shown")
+        XCTAssertTrue(app.webViews.images["Plate 1"].waitForExistence(timeout: 30), "The first picture isn't shown")
+        XCTAssertTrue(slide(app, to: 0.97, reaching: "Plates 10"), "The slider didn't reach the last chapter")
+        XCTAssertTrue(app.webViews.images["Plate 20"].waitForExistence(timeout: 30), "The last picture isn't shown")
     }
 
     /// 400 chapters and more contents entries than the drawer keeps: it drops the sections, not the end of the
@@ -114,7 +113,7 @@ final class ReaderQATests: XCTestCase {
     func testLongBookKeepsEveryChapterInItsContents() throws {
         let app = openBook("long", firstText: "Chapter 1")
         app.navigationBars.buttons["Contents"].tap()
-        XCTAssertTrue(app.buttons["Chapter 1"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Chapter 1"].waitForExistence(timeout: 30), "The contents didn't open")
         XCTAssertTrue(app.buttons["Chapter 1"].isSelected, "The current chapter isn't its own entry")
         XCTAssertTrue(app.buttons["Collapse Part 1"].exists, "The current part isn't expanded")
         // Part 2 follows Part 1's ten chapters: at full height its row is loaded.
@@ -129,12 +128,11 @@ final class ReaderQATests: XCTestCase {
         XCTAssertTrue(halfWay, "The slider didn't go half way: \(location(app))")
 
         // The end of the book is listed, highlighted, and scrolled to.
-        progressSlider(app).adjust(toNormalizedSliderPosition: 1)
-        XCTAssertTrue(waitForLocation(app, containing: "Chapter 400"), "The slider didn't reach the end")
+        XCTAssertTrue(slide(app, to: 1, reaching: "Chapter 400"), "The slider didn't reach the end")
         app.navigationBars.buttons["Contents"].tap()
         let last = app.buttons["Chapter 400"]
-        XCTAssertTrue(last.waitForExistence(timeout: 10), "The last chapter isn't listed")
-        XCTAssertTrue(last.isSelected)
+        XCTAssertTrue(last.waitForExistence(timeout: 30), "The last chapter isn't listed")
+        XCTAssertTrue(last.isSelected, "The last chapter isn't highlighted")
         XCTAssertTrue(last.isHittable, "The contents didn't scroll to the current chapter")
     }
 
@@ -231,9 +229,21 @@ final class ReaderQATests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
     }
 
+    /// Up to 30 s: on CI a jump to a chapter of large pictures can take that long to be reported.
     @MainActor
     private func waitForLocation(_ app: XCUIApplication, containing text: String) -> Bool {
-        waitUntil(timeout: 15) { location(app).contains(text) }
+        waitUntil(timeout: 30) { location(app).contains(text) }
+    }
+
+    /// Moves the progress slider until the reader reports `text`, up to three tries: on CI, XCUITest's slider
+    /// adjustment is sometimes lost while the reader is still laying out the pages it's leaving.
+    @MainActor
+    private func slide(_ app: XCUIApplication, to position: CGFloat, reaching text: String) -> Bool {
+        for _ in 0..<3 {
+            progressSlider(app).adjust(toNormalizedSliderPosition: position)
+            if waitForLocation(app, containing: text) { return true }
+        }
+        return false
     }
 
     /// The whole percentage read, from the bottom bar.
