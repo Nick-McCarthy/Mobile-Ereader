@@ -34,6 +34,16 @@ extension SourceKind {
         case .local: "iphone"
         }
     }
+
+    /// A linked folder's path as Settings shows it: "Whole OneDrive" for the top of the drive, otherwise the path.
+    func folderLabel(_ displayPath: String) -> String {
+        displayPath.isEmpty || displayPath == "/" ? String(localized: "Whole \(serviceName)") : displayPath
+    }
+}
+
+extension LibrarySource {
+    /// The linked folder as Settings shows it, such as "Whole Dropbox" or "/Books".
+    var folderLabel: String { kind.folderLabel(rootDisplayPath) }
 }
 
 /// Settings › Book Sources: one row per service, *Sync Now*, and the read-only promise. See docs/UI_SPEC.md#settings.
@@ -216,10 +226,10 @@ struct SourceRow: View {
         case .ok: break
         }
         guard let synced = source.lastSyncedAt else {
-            return String(localized: "\(source.rootDisplayPath) · Not synced yet")
+            return String(localized: "\(source.folderLabel) · Not synced yet")
         }
         let when = synced.formatted(.relative(presentation: .named))
-        return String(localized: "\(source.rootDisplayPath) · Synced \(when)")
+        return String(localized: "\(source.folderLabel) · Synced \(when)")
     }
 }
 

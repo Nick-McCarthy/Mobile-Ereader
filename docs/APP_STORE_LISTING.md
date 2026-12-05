@@ -1,0 +1,115 @@
+# App Store listing (P6.5, P6.7)
+
+What goes into App Store Connect for the public release, ready to paste. The rules behind it are in
+[`SECURITY_AND_APP_STORE.md`](SECURITY_AND_APP_STORE.md). Keep this file in step with the app: a change to what the
+app reads, stores, or sends must update the privacy answers here and the
+[privacy policy](https://nick-mccarthy.github.io/Mobile-Ereader/privacy/) (`site/privacy/index.html`).
+
+## Still to decide (owner)
+- **App name:** chosen: **Moth Ereader** (also the name under the icon, `CFBundleDisplayName`). App Store Connect
+  says whether it's free when you enter it; if it's taken, pick another and change it in both places.
+- **Price:** free or paid.
+- **Screenshots:** from a Pro Max or Plus iPhone, or made in CI by a UI test (see [Screenshots](#screenshots)).
+
+## App information
+| Field | Value |
+|---|---|
+| Name | Moth Ereader |
+| Subtitle (30 characters) | Your EPUB library, your cloud |
+| Category | Books (secondary: none) |
+| Privacy Policy URL | https://nick-mccarthy.github.io/Mobile-Ereader/privacy/ |
+| Support URL | https://github.com/Nick-McCarthy/Mobile-Ereader/issues |
+| Marketing URL | optional: https://nick-mccarthy.github.io/Mobile-Ereader/ |
+| Copyright | 2026 *the owner's name or business* |
+| Age rating | Answer *None* / *No* throughout the questionnaire: the app has no user-generated content it shows others, no web browsing of its own (links in books open in Safari's viewer), no chat, and no purchases. Expect 4+. |
+| Content rights | Likely **No** (it doesn't contain, show, or access third-party content of its own): the app ships no books and opens only files the user brings. If the question's wording has changed, answer for that: the user's own files, nothing supplied by the app. |
+| Encryption | Answered by the app: `ITSAppUsesNonExemptEncryption = NO` (only Apple's HTTPS). |
+| Version | 1.0.0 (`MARKETING_VERSION` in `project.yml`); the build number is the Release run number. |
+
+## App Privacy ("nutrition label")
+Answer **Data Not Collected**. Apple counts data as collected when it leaves the device in a way the developer or
+its partners can access. Nothing does:
+- The library, book files, reading positions, bookmarks, and settings stay on the iPhone.
+- Linked accounts' email addresses or names (shown as the account's label) stay on the iPhone.
+- Requests go straight from the iPhone to Apple (iCloud Drive), Dropbox, or Microsoft, on the user's own account,
+  under their policies. The developer has no server.
+- No analytics, advertising, crash-reporting, or tracking code. Crash reports Apple shares with users' consent are
+  Apple's, and don't count.
+
+Re-check Apple's current definitions when submitting.
+
+## Notes for App Review
+Paste into *App Review Information › Notes*. No demo account is needed: the app works without signing in to
+anything.
+
+```text
+This app is an e-book reader for EPUB files the user already has. It has no account system and no server, and
+ships no books.
+
+No sign-in is needed to test it:
+1. Download a public-domain EPUB in Safari, for example https://www.gutenberg.org/ebooks/1342 (Pride and Prejudice;
+   choose "EPUB3"). It is saved to Files › Downloads.
+2. Open the app. On the Library tab, tap the + button (Import Books) and choose the EPUB from Downloads.
+   (Or tap "Import a File" on the empty library.)
+3. Tap the book to read it. Tap the page to show the controls: Aa (fonts, text size, page colour, layout),
+   Bookmarks, and Contents. The slider at the bottom moves through the book.
+
+Folders can also be linked, so new books appear by themselves: Settings > Book Sources > iCloud Drive / Files, then
+choose a folder in Files. Dropbox and OneDrive work the same way after signing in to the user's own account; the app
+asks for read-only access and never changes the user's files. Sign-in is used only to read the user's files, not as
+an account for the app, so Sign in with Apple doesn't apply (Guideline 4.8).
+
+Settings > About & Privacy has the privacy policy and "Delete All App Data", which deletes everything the app has
+stored and unlinks every source. Each source can also be unlinked on its own.
+```
+
+## Promotional text (170 characters; can change without a new version)
+```text
+Read your own EPUB books, synced from a folder in iCloud Drive, Dropbox, or OneDrive. No account, no tracking: your library stays on your iPhone.
+```
+
+## Keywords (100 characters, commas, no spaces)
+No service names: Apple can reject trademarks in keywords, so Dropbox, OneDrive, and iCloud are in the description
+instead. The app's name is searched already, so it isn't repeated.
+```text
+epub,ebook,books,reading,library,offline,novel,literature,sepia,fonts,bookmarks,collections,series
+```
+
+## Description (4000 characters)
+Check each claim against the app before submitting: a feature removed or renamed must come out of this text.
+```text
+Moth Ereader is a calm, private reader for the EPUB books you already own.
+
+YOUR BOOKS, FROM WHERE THEY ARE
+• Link a folder in iCloud Drive, Dropbox, or OneDrive, and every EPUB in it, and in the folders inside it, appears in your library, with its title, author, and cover.
+• New books show up when you sync. Books download when you open them, and stay readable offline.
+• Access is read-only: the app never changes, moves, or deletes your files.
+• Or import EPUB files straight from the Files app, with nothing to link.
+
+A LIBRARY THAT STAYS TIDY
+• Browse as a grid of covers or a list, or grouped by collection.
+• Sort by title, author, publication date, or what you read last, and search titles, authors, series, and collections.
+• Make collections, and keep series in order.
+• Edit a book's details and cover.
+
+READING, YOUR WAY
+• Choose the font (including accessibility fonts), text size, line and letter spacing, and alignment.
+• White, sepia, dark, or your own page and text colours, with a contrast check.
+• Turn pages, or scroll continuously.
+• Bookmarks, the table of contents, and a slider through the whole book.
+• Tap the page to show the controls; otherwise it's just the book.
+
+PRIVATE BY DESIGN
+• No account to make, and nothing to sign in to unless you link a cloud service.
+• No ads, no analytics, no tracking. Nothing is collected.
+• Your library, reading positions, and bookmarks stay on your iPhone.
+• Delete everything at any time in Settings.
+
+Works with VoiceOver and Dynamic Type. Moth Ereader reads EPUB books without DRM; it doesn't sell books or include any.
+```
+
+## Screenshots
+Required: the 6.9-inch iPhone size (for example 1290 × 2796 or 1320 × 2868; App Store Connect lists what it
+accepts), which it scales down for smaller iPhones. iPhone only, so no iPad screenshots. Six suggested, in order:
+the library grid, a page in the reader, the Aa drawer, Settings › Book Sources, the Collections tab, and the
+contents or bookmarks. Public-domain books only: no copyrighted covers or text.

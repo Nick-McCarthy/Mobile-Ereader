@@ -23,6 +23,7 @@ Original requirements: [`Concept.md`](Concept.md) — the source of truth if any
 | [`docs/UI_SPEC.md`](docs/UI_SPEC.md) | Building the Library, Collections, or Settings screens. |
 | [`docs/READER.md`](docs/READER.md) | Building the reader: Readium integration, gestures, Aa drawer, bookmarks, TOC, progress bar. |
 | [`docs/SECURITY_AND_APP_STORE.md`](docs/SECURITY_AND_APP_STORE.md) | Anything involving network, storage, credentials, untrusted input, privacy manifest, or release. |
+| [`docs/APP_STORE_LISTING.md`](docs/APP_STORE_LISTING.md) | Preparing the App Store Connect listing: app information, the App Privacy answers, notes for App Review, description, and screenshots. |
 | [`docs/CI_AND_BUILD.md`](docs/CI_AND_BUILD.md) | Touching `project.yml`, GitHub Actions workflows, signing, or release; or wondering how to verify your change. |
 | [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) | Writing any code: style, concurrency, testing, git/branch rules, definition of done. |
 | [`docs/audit-stage-1.md`](docs/audit-stage-1.md) | Auditing P0–P2.4 (security, untrusted input, concurrency, tests, UI, accessibility, compliance): the checks, which skills to use, and the leads. Results are in [`docs/audit-stage-1-findings.md`](docs/audit-stage-1-findings.md); the fixes are tasks `A1.n` in the action plan. |
