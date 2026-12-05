@@ -140,7 +140,9 @@ final class LibrarySortTests: XCTestCase {
                 titles.append(title)
             }
         }
-        for _ in 0..<swipes {
+        // Two more than it took, so the library is back at the top: a row left at the navigation bar's edge sits
+        // under its blur, which the audit that follows reads as low contrast.
+        for _ in 0..<(swipes + 2) {
             scroller.swipeDown()
         }
         return titles
