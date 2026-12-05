@@ -110,12 +110,39 @@ final class LibrarySortTests: XCTestCase {
         line: UInt = #line
     ) {
         var shown: [String] = []
-        let deadline = Date().addingTimeInterval(10)
+        let deadline = Date().addingTimeInterval(15)
         repeat {
-            shown = books(app).allElementsBoundByIndex.map { $0.label.components(separatedBy: ", ").first ?? "" }
+            shown = shownTitles(app, expecting: titles.count)
             if shown == titles { return }
             RunLoop.current.run(until: Date().addingTimeInterval(0.25))
         } while Date() < deadline
         XCTFail("Library order is \(shown), expected \(titles)", file: file, line: line)
+    }
+
+    /// The titles in the library, in order. The grid and list load books only as they scroll into view, and with
+    /// the letter bars (P3.8) the last books start below the screen, so when fewer than `count` are loaded this
+    /// scrolls down through the library, adding the titles it hasn't seen, then back to the top.
+    @MainActor
+    private func shownTitles(_ app: XCUIApplication, expecting count: Int) -> [String] {
+        func loaded() -> [String] {
+            books(app).allElementsBoundByIndex.map { $0.label.components(separatedBy: ", ").first ?? "" }
+        }
+        var titles = loaded()
+        guard titles.count < count else { return titles }
+        // The list is a collection view; the grid is a plain scroll view.
+        let list = app.collectionViews.firstMatch
+        let scroller = list.exists ? list : app.scrollViews.firstMatch
+        var swipes = 0
+        while titles.count < count, swipes < 4 {
+            scroller.swipeUp()
+            swipes += 1
+            for title in loaded() where !titles.contains(title) {
+                titles.append(title)
+            }
+        }
+        for _ in 0..<swipes {
+            scroller.swipeDown()
+        }
+        return titles
     }
 }

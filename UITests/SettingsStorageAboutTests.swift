@@ -76,13 +76,27 @@ final class SettingsStorageAboutTests: XCTestCase {
     @MainActor
     func testLowestRowsGrowWithDynamicType() throws {
         let app = launchInSettings(textSize: "UICTContentSizeCategoryAccessibilityXXXL")
-        for label in ["Storage", "About & Privacy"] {
+        for label in ["Appearance", "Storage", "About & Privacy"] {
             assertGrown(app, label)
         }
         tapFormButton(app, "About & Privacy")
         XCTAssertTrue(app.navigationBars["About & Privacy"].waitForExistence(timeout: 10))
+        assertGrown(app, "Privacy Policy")
         assertGrown(app, "Delete All App Data…")
-        let checked: Set = ["Storage", "About & Privacy", "Delete All App Data…"]
+
+        // The custom colours' contrast note, under the Appearance choices: about 30 pt at the default size.
+        app.navigationBars["About & Privacy"].buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+        tapFormButton(app, "Appearance")
+        XCTAssertTrue(app.navigationBars["Appearance"].waitForExistence(timeout: 10))
+        tapFormButton(app, "Custom")
+        let note = app.collectionViews.firstMatch.descendants(matching: .any)
+            .matching(identifier: "reader-contrast").firstMatch
+        assertGrown(app, note, named: "The contrast note", above: 45)
+
+        let checked: Set = [
+            "Appearance", "Storage", "About & Privacy", "Privacy Policy", "Delete All App Data…", "reader-contrast",
+        ]
         XCTAssertEqual(checked, XCTestCase.rowsCheckedAtLargeType, "Check every row the audit skips")
     }
 
@@ -93,18 +107,32 @@ final class SettingsStorageAboutTests: XCTestCase {
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
+        let button = app.collectionViews.firstMatch.buttons[label].firstMatch
+        assertGrown(app, button, named: label, above: 70, file: file, line: line)
+    }
+
+    /// Scrolls the form until the element is on screen, then checks it's taller than `height`.
+    @MainActor
+    private func assertGrown(
+        _ app: XCUIApplication,
+        _ element: XCUIElement,
+        named name: String,
+        above height: CGFloat,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
         // At this size the row starts below the window, and the form loads it only once it's scrolled to.
         let form = app.collectionViews.firstMatch
         XCTAssertTrue(form.waitForExistence(timeout: 10), "No form", file: file, line: line)
-        let button = form.buttons[label].firstMatch
         var swipes = 0
-        while !(button.exists && button.isHittable), swipes < 8 {
+        while !(element.exists && element.isHittable), swipes < 8 {
             form.swipeUp()
             swipes += 1
         }
-        XCTAssertTrue(button.isHittable, "No \(label) row on screen", file: file, line: line)
+        XCTAssertTrue(element.isHittable, "No \(name) on screen", file: file, line: line)
         XCTAssertGreaterThan(
-            button.frame.height, 70, "\(label) didn't grow with Dynamic Type: \(button.frame)", file: file, line: line)
+            element.frame.height, height, "\(name) didn't grow with Dynamic Type: \(element.frame)",
+            file: file, line: line)
     }
 
     @MainActor
