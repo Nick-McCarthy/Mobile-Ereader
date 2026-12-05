@@ -17,6 +17,8 @@ struct LibraryView: View {
     @AppStorage(LibrarySortMenu.sortKey) private var sort = LibrarySortOrder.recentlyViewed
     @AppStorage(LibrarySortMenu.reversedKey) private var sortReversed = false
     @State private var books: [Book] = []
+    /// `books` split by first letter when sorted by title or author (P3.8), worked out with each new list.
+    @State private var letterSections: [LibraryLetterSection]?
     /// Running downloads (0…1), from `DownloadManager`.
     @State private var downloadProgress: [Book.ID: Double] = [:]
     @State private var showingImporter = false
@@ -49,7 +51,8 @@ struct LibraryView: View {
                             books: books,
                             downloadProgress: downloadProgress,
                             authorFormat: authorFormat,
-                            files: environment?.files
+                            files: environment?.files,
+                            sections: letterSections
                         )
                         .refreshable { await sync.sync() }
                     case .list:
@@ -57,7 +60,8 @@ struct LibraryView: View {
                             books: books,
                             downloadProgress: downloadProgress,
                             authorFormat: authorFormat,
-                            files: environment?.files
+                            files: environment?.files,
+                            sections: letterSections
                         )
                         .refreshable { await sync.sync() }
                     case .collections:
@@ -129,10 +133,12 @@ struct LibraryView: View {
             let query = query
             do {
                 for try await latest in environment.repositories.books.observeLibrary(query) {
+                    letterSections = LibraryLetterIndex.sections(for: latest, sort: query.sort)
                     books = latest
                     if query.searchText.isEmpty { libraryIsEmpty = latest.isEmpty }
                 }
             } catch {
+                letterSections = nil
                 books = []
             }
         }

@@ -102,6 +102,8 @@ From [`audit-stage-1-findings.md`](audit-stage-1-findings.md). High before P2.5;
 - [x] **P3.6 Long-press menu** — Edit Details sheet (incl. author stored format & custom cover), Add to Collection, Add to Series, Download/Remove Download, Remove from Library.
   *Status:* done. `.contextMenu` on every book with the five items, the Edit Details / Add to Collection / Add to Series sheets, and `BookEditor` (LibraryServices) for edits, covers, revert, and removal. *Remove from Library* is only offered for local imports and detached books (open question 3). Details in [`UI_SPEC.md`](UI_SPEC.md#library) (as implemented, P3.6).
 - [x] **P3.7 Empty states & accessibility pass** (Dynamic Type, VoiceOver, dark mode).
+
+- [ ] **P3.8 Letter bars and A–Z index** (owner request, not in the concept) — sorted by Title or Author, a bar with the letter heads each letter's books in the grid and the list, and an A–Z index down the right edge scrolls to a letter when tapped or slid along, as in Kindle's app. See [`UI_SPEC.md`](UI_SPEC.md#library).
   *Status:* done. *No Books Yet* with *Connect iCloud Drive* and *Import a File*; the source glyph (crossed out when detached, read as "Not linked"); accessible secondary text on the remaining empty states; audits of every Phase 3 screen in light and Dark Mode. The off-screen grid report (lazily unloaded cells below the first row) is excluded in `AuditSupport` rather than giving up the lazy grid. Details in [`UI_SPEC.md`](UI_SPEC.md#all-screens).
   *Phase done when:* every library item in the concept works end-to-end against the local DB and at least one linked source of each kind. *Status:* done for local imports and iCloud Drive / Files; Dropbox and OneDrive wait for their adapters (P2.5, P2.6).
 
