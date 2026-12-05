@@ -93,7 +93,7 @@ struct SourceDetailView: View {
     @ViewBuilder
     private func details(_ source: LibrarySource) -> some View {
         Section {
-            InfoRow(label: "Folder", value: source.rootDisplayPath)
+            InfoRow(label: "Folder", value: source.folderLabel)
             if let progress = sync.progress[source.id], let running = SyncStatusText.running(progress) {
                 InfoRow(label: "Sync", value: running)
             } else if let synced = source.lastSyncedAt {

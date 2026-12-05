@@ -52,7 +52,7 @@ private struct RemoteFolderList: View {
                         Button("Use Whole \(kind.serviceName)") { onChoose(.root) }
                     }
                 } header: {
-                    Text(folder?.displayPath ?? "/").foregroundStyle(.secondaryText)
+                    Text(kind.folderLabel(folder?.displayPath ?? "/")).foregroundStyle(.secondaryText)
                 }
                 Section {
                     folders
