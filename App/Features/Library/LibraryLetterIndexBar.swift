@@ -27,7 +27,8 @@ struct LibraryLetterSeparator: View {
 
 /// The A–Z index down the right edge of the library, when it's sorted by title or author (P3.8). Tapping a letter,
 /// or sliding a finger along the index, scrolls to that letter's books (or the next letter that has some). When the
-/// screen is too short for every letter, dots stand for the ones left out, and sliding still reaches each letter.
+/// screen is too short for every letter (in landscape, or at larger text sizes, since the letters grow with Dynamic
+/// Type), dots stand for the ones left out, and sliding still reaches each letter.
 /// VoiceOver reads it as one adjustable element: swipe up or down to move a letter at a time. It has the screen's
 /// own background, since the list's rows (and their covers) scroll under it and the letters must keep their contrast.
 struct LibraryLetterIndexBar: View {
@@ -38,9 +39,9 @@ struct LibraryLetterIndexBar: View {
     @State private var touched: String?
     /// The letter VoiceOver last moved to.
     @State private var adjusted: String?
-    /// Fixed, not scaled with Dynamic Type: the index must fit the screen's height, as UIKit's does.
-    private let rowHeight: CGFloat = 15
-    private let width: CGFloat = 20
+    /// Scaled with the letters' text style: at larger sizes fewer letters fit, and `shownLetters` puts dots between.
+    @ScaledMetric(relativeTo: .caption2) private var rowHeight: CGFloat = 15
+    @ScaledMetric(relativeTo: .caption2) private var width: CGFloat = 20
 
     var body: some View {
         GeometryReader { proxy in
@@ -48,7 +49,7 @@ struct LibraryLetterIndexBar: View {
             VStack(spacing: 0) {
                 ForEach(shown.indices, id: \.self) { index in
                     Text(shown[index])
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.caption2.weight(.semibold))
                         .frame(width: width, height: rowHeight)
                 }
             }

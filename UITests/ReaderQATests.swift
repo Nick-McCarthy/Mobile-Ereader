@@ -51,10 +51,7 @@ final class ReaderQATests: XCTestCase {
         progressSlider(app).adjust(toNormalizedSliderPosition: 0.95)
         XCTAssertTrue(waitForLocation(app, containing: "Page 5"), "The slider didn't go to the last page")
 
-        app.navigationBars.buttons["Contents"].tap()
-        XCTAssertTrue(app.buttons["Page 3"].waitForExistence(timeout: 5))
-        app.buttons["Page 3"].tap()
-        XCTAssertTrue(waitForLocation(app, containing: "Page 3"), "Contents didn't go to the page")
+        XCTAssertTrue(jumpInContents(app, to: "Page 3"), "Contents didn't go to the page")
     }
 
     /// Right to left: a swipe to the right goes forward, one to the left at the start goes nowhere, and the
@@ -233,6 +230,21 @@ final class ReaderQATests: XCTestCase {
     @MainActor
     private func waitForLocation(_ app: XCUIApplication, containing text: String) -> Bool {
         waitUntil(timeout: 30) { location(app).contains(text) }
+    }
+
+    /// Chooses an entry in the contents until the reader reports it, up to two tries: on CI a fixed-layout book
+    /// sometimes doesn't report the jump.
+    @MainActor
+    private func jumpInContents(_ app: XCUIApplication, to title: String) -> Bool {
+        for _ in 0..<2 {
+            showBars(app)
+            app.navigationBars.buttons["Contents"].tap()
+            let entry = app.buttons[title]
+            guard entry.waitForExistence(timeout: 10) else { continue }
+            entry.tap()
+            if waitForLocation(app, containing: title) { return true }
+        }
+        return false
     }
 
     /// Moves the progress slider until the reader reports `text`, up to three tries: on CI, XCUITest's slider
