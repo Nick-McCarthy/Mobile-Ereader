@@ -29,12 +29,15 @@ struct LibraryLetterSeparator: View {
 /// or sliding a finger along the index, scrolls to that letter's books (or the next letter that has some). When the
 /// screen is too short for every letter (in landscape, or at larger text sizes, since the letters grow with Dynamic
 /// Type), dots stand for the ones left out, and sliding still reaches each letter.
-/// VoiceOver reads it as one adjustable element: swipe up or down to move a letter at a time. It has the screen's
-/// own background, since the list's rows (and their covers) scroll under it and the letters must keep their contrast.
+/// VoiceOver reads it as one adjustable element: swipe up or down to move a letter at a time. The letters are drawn in
+/// a `Canvas`, so they aren't accessibility elements of their own (as texts, the audit checked each letter apart from
+/// the control, and reported them as dots replaced letters at larger sizes). It has the screen's own background,
+/// since the list's rows (and their covers) scroll under it and the letters must keep their contrast.
 struct LibraryLetterIndexBar: View {
     let sections: [LibraryLetterSection]
     let onSelect: (LibraryLetterSection.ID) -> Void
     @Environment(\.appPalette) private var palette
+    @Environment(\.self) private var environment
     /// The letter under the finger, so a slide scrolls only when it reaches another letter.
     @State private var touched: String?
     /// The letter VoiceOver last moved to.
@@ -46,13 +49,16 @@ struct LibraryLetterIndexBar: View {
     var body: some View {
         GeometryReader { proxy in
             let shown = LibraryLetterIndex.shownLetters(slots: Int(proxy.size.height / rowHeight))
-            VStack(spacing: 0) {
-                ForEach(shown.indices, id: \.self) { index in
-                    Text(shown[index])
-                        .font(.caption2.weight(.semibold))
-                        .frame(width: width, height: rowHeight)
+            let accent = AccessibleAccentStyle().resolve(in: environment)
+            Canvas { context, size in
+                for (index, letter) in shown.enumerated() {
+                    let text = context.resolve(
+                        Text(letter).font(.caption2.weight(.semibold)).foregroundStyle(accent)
+                    )
+                    context.draw(text, at: CGPoint(x: size.width / 2, y: (CGFloat(index) + 0.5) * rowHeight))
                 }
             }
+            .frame(width: width, height: CGFloat(shown.count) * rowHeight)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -70,7 +76,6 @@ struct LibraryLetterIndexBar: View {
         }
         .frame(width: width)
         .background(palette.map { Color(rgb: $0.background) } ?? Color(uiColor: .systemBackground))
-        .foregroundStyle(.accessibleAccent)
         .sensoryFeedback(.selection, trigger: touched) { _, new in new != nil }
     }
 
