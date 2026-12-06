@@ -28,7 +28,8 @@ env:
 jobs:
   # The UI tests run in two parallel jobs (P5.8): "reader" runs the reader's test classes, and "app" everything
   # else, plus the checks that only need to run once (lint, source compliance, package tests, Package.resolved).
-  # A new UI-test class runs in "app" unless it's added to the reader list below.
+  # A new UI-test class runs in "app" unless it's added to the reader list below. AppStoreScreenshotTests runs only
+  # in screenshots.yml.
   build-and-test:
     name: Build and test (${{ matrix.shard }})
     runs-on: macos-15
@@ -43,6 +44,7 @@ jobs:
               -skip-testing:EreaderUITests/ReaderSettingsTests
               -skip-testing:EreaderUITests/ReaderToolsTests
               -skip-testing:EreaderUITests/ReaderQATests
+              -skip-testing:EreaderUITests/AppStoreScreenshotTests
           - shard: reader
             tests: >-
               -only-testing:EreaderUITests/LibraryOpenTests

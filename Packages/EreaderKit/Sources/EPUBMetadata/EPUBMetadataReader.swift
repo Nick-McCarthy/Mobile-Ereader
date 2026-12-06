@@ -61,17 +61,49 @@ public enum EPUBMetadataReader {
         for path in await coverCandidates(package, archive: archive) {
             // Covers are optional: a candidate that is missing, too large, or not an image is skipped.
             guard let data = try? await archive.data(at: path),
-                let thumbnail = CoverThumbnail.make(
-                    from: data,
-                    maxPixelSize: limits.thumbnailMaxPixelSize,
-                    maxSourcePixels: limits.maxImagePixels
-                )
+                let thumbnail = await coverThumbnail(of: data, at: path, archive: archive, limits: limits)
             else { continue }
             metadata.coverPath = path
             metadata.coverThumbnail = thumbnail
             break
         }
         return metadata
+    }
+
+    /// The thumbnail of a cover candidate. An SVG cover (Standard Ebooks' are) can't be decoded by ImageIO, so it's
+    /// made from the first raster image the SVG draws instead: a base64 `data:` URI, or a file in the archive. Text
+    /// the SVG draws over the image (a title box) isn't shown; the library shows the title beside the cover anyway.
+    static func coverThumbnail(
+        of data: Data,
+        at path: String,
+        archive: EPUBArchive,
+        limits: EPUBLimits
+    ) async -> Data? {
+        let thumbnail = { (image: Data) in
+            CoverThumbnail.make(
+                from: image,
+                maxPixelSize: limits.thumbnailMaxPixelSize,
+                maxSourcePixels: limits.maxImagePixels
+            )
+        }
+        if let made = thumbnail(data) { return made }
+        guard path.lowercased().hasSuffix(".svg"), let href = firstImageReference(in: data) else { return nil }
+        if href.lowercased().hasPrefix("data:") {
+            return embeddedImage(dataURI: href).flatMap(thumbnail)
+        }
+        guard let imagePath = ArchivePath.resolve(href, relativeTo: ArchivePath.directory(of: path)),
+            imagePath != path,
+            let image = try? await archive.data(at: imagePath)
+        else { return nil }
+        return thumbnail(image)
+    }
+
+    /// The bytes of a base64 `data:image/…` URI, or nil for any other kind.
+    static func embeddedImage(dataURI: String) -> Data? {
+        guard let comma = dataURI.firstIndex(of: ",") else { return nil }
+        let header = dataURI[..<comma].lowercased()
+        guard header.hasPrefix("data:image/"), header.hasSuffix(";base64") else { return nil }
+        return Data(base64Encoded: String(dataURI[dataURI.index(after: comma)...]), options: .ignoreUnknownCharacters)
     }
 
     /// The first `<rootfile>` in `META-INF/container.xml`, preferring one with the OPF media type.
@@ -119,14 +151,20 @@ public enum EPUBMetadataReader {
     }
 
     /// The first `<img src>` or SVG `<image href>` in an XHTML page, resolved to an archive path.
-    /// Uses a pattern match rather than an XML parser because cover pages are often not well-formed.
     static func firstImage(inPage page: Data, at pagePath: String) -> String? {
+        guard let href = firstImageReference(in: page) else { return nil }
+        return ArchivePath.resolve(href, relativeTo: ArchivePath.directory(of: pagePath))
+    }
+
+    /// The first `<img src>` or SVG `<image href>` in a page or an SVG, as written. Uses a pattern match rather than
+    /// an XML parser because cover pages are often not well-formed.
+    static func firstImageReference(in page: Data) -> String? {
         let html = String(decoding: page, as: UTF8.self)
         let pattern = #"<(?:img|image)\b[^>]*?\s(?:src|xlink:href|href)\s*=\s*["']([^"']+)["']"#
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
             let match = regex.firstMatch(in: html, range: NSRange(html.startIndex..., in: html)),
             let range = Range(match.range(at: 1), in: html)
         else { return nil }
-        return ArchivePath.resolve(String(html[range]), relativeTo: ArchivePath.directory(of: pagePath))
+        return String(html[range])
     }
 }

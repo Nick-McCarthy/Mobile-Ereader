@@ -69,6 +69,14 @@
 - Uses GitHub's own Pages actions, pinned by commit, in the `github-pages` environment. One-time setup (owner): **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 - A pull request that changes only `site/` builds nothing in CI (it counts as docs).
 
+### App Store screenshots
+`.github/workflows/screenshots.yml`: run by hand, and by pull requests that change it.
+- Takes the App Store screenshots (P6.5) on a 6.9-inch simulator (iPhone 17 Pro Max, 1320 × 2868, the size App Store Connect asks for first; it scales them down for smaller iPhones). Run it from **Actions → App Store screenshots → Run workflow** and download the `app-store-screenshots` artifact (kept 30 days): `1 Library list.png` to `8 Library in Sepia.png`.
+- The books: `scripts/screenshot-books.sh` builds 15 Standard Ebooks editions, which are dedicated to the public domain (CC0), covers included, so no copyrighted cover or text appears. Each is a shallow, sparse clone of the book's GitHub repository (only `src/`, a complete unzipped EPUB) zipped into an EPUB. Standard Ebooks' download links aren't scripted: they're for readers. The books are built on each run and never committed. Books in a subfolder (*Favourites*, *Gothic*) become collections; the two Oz books are a series from their own metadata.
+- The status bar is set before the tests with `simctl status_bar … override`: 9:41, full Wi-Fi and signal, a charged battery, no carrier.
+- The test is `UITests/AppStoreScreenshotTests`. It gets the books' folder from `TEST_RUNNER_SCREENSHOT_BOOKS` (xcodebuild hands it to the test runner as `SCREENSHOT_BOOKS`), and launches the app with `-UITestImportFolder <folder>`, which imports them at launch as *Import a File* would. Without the folder it skips itself; `ci.yml` leaves it out anyway.
+- To change a screenshot, edit the test (and the book list in the script); a pull request that changes either runs the workflow, so the new set is in that run's artifact.
+
 ## Security rules for a public repository
 - Never use the `pull_request_target` trigger, and never expose secrets to workflows that build untrusted PR code.
 - Pin third-party actions to a full commit SHA (not a tag), and keep them to the essentials (`actions/checkout`, `actions/cache`, `actions/upload-artifact`).

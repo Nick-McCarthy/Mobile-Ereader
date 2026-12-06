@@ -1,0 +1,144 @@
+# The App Store screenshots (P6.5): the app on a 6.9-inch simulator, with public-domain books from Standard Ebooks
+# and a clean status bar (9:41, full battery). Run it by hand from the Actions tab ("Run workflow"); download the
+# app-store-screenshots artifact. See docs/CI_AND_BUILD.md#app-store-screenshots.
+name: App Store screenshots
+
+on:
+  workflow_dispatch:
+  # Also when a pull request changes how the screenshots are taken, so the change is tried before it's merged.
+  pull_request:
+    paths:
+      - .github/workflows/screenshots.yml
+      - scripts/screenshot-books.sh
+      - UITests/AppStoreScreenshotTests.swift
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Keep XCODE_VERSION in step with ci.yml. The device is the 6.9-inch size App Store Connect asks for first
+  # (1320 × 2868); its runtime is the one ci.yml's simulator uses.
+  XCODE_VERSION: "26.3"
+  DEVICE: "iPhone 17 Pro Max"
+  RUNTIME: "iOS-26-2"
+
+jobs:
+  screenshots:
+    name: Take App Store screenshots
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build the books
+        run: scripts/screenshot-books.sh build/screenshot-books
+
+      - name: Write Config/Secrets.xcconfig from repository variables
+        env:
+          DROPBOX_APP_KEY: ${{ vars.DROPBOX_APP_KEY }}
+          MICROSOFT_CLIENT_ID: ${{ vars.MICROSOFT_CLIENT_ID }}
+        run: |
+          printf 'DROPBOX_APP_KEY = %s\nMICROSOFT_CLIENT_ID = %s\n' \
+            "$DROPBOX_APP_KEY" "$MICROSOFT_CLIENT_ID" > Config/Secrets.xcconfig
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Resolve app packages
+        run: |
+          xcodebuild -resolvePackageDependencies -project Ereader.xcodeproj -scheme Ereader \
+            -clonedSourcePackagesDirPath build/SourcePackages \
+            -onlyUsePackageVersionsFromResolvedFile -disableAutomaticPackageResolution
+
+      # Booted before the tests, so the status bar can be set: 9:41, full signal and battery, no carrier name.
+      - name: Boot the simulator with a clean status bar
+        run: |
+          UDID=$(xcrun simctl list devices available -j |
+            jq -r --arg rt "com.apple.CoreSimulator.SimRuntime.$RUNTIME" --arg name "$DEVICE" \
+              '.devices[$rt][]? | select(.name == $name) | .udid' | head -1)
+          if [ -z "$UDID" ]; then
+            echo "::error::No $DEVICE simulator with $RUNTIME on this runner image. Available:"
+            xcrun simctl list devices available
+            exit 1
+          fi
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" \
+            --dataNetwork wifi --wifiMode active --wifiBars 3 \
+            --cellularMode active --cellularBars 4 --operatorName "" \
+            --batteryState charged --batteryLevel 100
+
+      - name: Take the screenshots
+        timeout-minutes: 40
+        env:
+          # xcodebuild passes TEST_RUNNER_-prefixed variables to the UI test runner without the prefix.
+          TEST_RUNNER_SCREENSHOT_BOOKS: ${{ github.workspace }}/build/screenshot-books
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Ereader.xcodeproj \
+            -scheme Ereader \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -only-testing:EreaderUITests/AppStoreScreenshotTests \
+            -resultBundlePath build/Screenshots.xcresult \
+            -derivedDataPath build/DerivedData \
+            -clonedSourcePackagesDirPath build/SourcePackages \
+            -onlyUsePackageVersionsFromResolvedFile -disableAutomaticPackageResolution \
+            CODE_SIGNING_ALLOWED=NO \
+            | xcbeautify --renderer github-actions
+
+      - name: Export the screenshots
+        if: always()
+        run: |
+          [ -d build/Screenshots.xcresult ] || exit 0
+          mkdir -p build/attachments build/app-store-screenshots
+          xcrun xcresulttool export attachments \
+            --path build/Screenshots.xcresult --output-path build/attachments
+          cd build/attachments
+          # Keep only the test's "AppStore …" screenshots, named after them ("1 Library list.png").
+          jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' manifest.json |
+            while IFS=$'\t' read -r from name; do
+              case "$name" in
+                "AppStore "*)
+                  to="$(printf '%s' "${name#AppStore }" | sed -E 's/_[0-9]+_[0-9A-Fa-f-]+\.png$/.png/' |
+                    tr -d '":<>|*?\r\n')"
+                  mv -- "$from" "../app-store-screenshots/$to" ;;
+              esac
+            done
+          cd ../app-store-screenshots
+          for f in *.png; do
+            [ -e "$f" ] || continue
+            echo "$f: $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/ {printf "%s ", $2}')"
+          done
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-store-screenshots
+          path: build/app-store-screenshots
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshot-test-results
+          path: build/Screenshots.xcresult
+          if-no-files-found: ignore
+          retention-days: 14

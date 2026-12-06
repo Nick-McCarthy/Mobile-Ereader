@@ -16,6 +16,7 @@ Fields required by the concept: **title, author, publication date, cover**. Any 
    3. Manifest item whose id or href contains `cover` and has an image media-type.
    4. Guide `<reference type="cover">` → XHTML page → first `<img>`/`<image xlink:href>`.
    5. None → placeholder.
+   A candidate ImageIO can't decode that is an SVG (Standard Ebooks' covers are) is drawn from the first raster image it holds: a base64 `data:image/…` URI, or an `<image href>` file in the archive, relative to the SVG. Text the SVG draws over it (a title box) isn't drawn; the library shows the title anyway.
    Downscale to max 600 px on the long edge, encode JPEG q≈0.8, save to `Caches/Covers/<bookId>.jpg`. Resolve hrefs relative to the OPF's directory and percent-decode them.
 
 ## Reading metadata without downloading the book

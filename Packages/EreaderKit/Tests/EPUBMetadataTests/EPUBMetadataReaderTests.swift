@@ -146,6 +146,72 @@ struct EPUBMetadataReaderTests {
         #expect(metadata.coverThumbnail != nil)
     }
 
+    /// Standard Ebooks' covers are SVGs that draw a JPEG (embedded as a `data:` URI) under a title box.
+    @Test("An SVG cover is drawn from the raster image it embeds")
+    func svgCoverWithEmbeddedImage() async throws {
+        let png = try EPUBFixture.png(width: 100, height: 150).base64EncodedString()
+        let url = try await svgCoverBook(
+            svg: #"<image width="1400" height="2100" xlink:href="data:image/png;base64,\#(png)"/><path d="M0 0"/>"#
+        )
+        defer { EPUBFixture.cleanUp(url) }
+
+        let metadata = try await EPUBMetadataReader.read(fileAt: url)
+        #expect(metadata.coverPath == "epub/images/cover.svg")
+        let thumbnail = try #require(metadata.coverThumbnail)
+        #expect(EPUBFixture.pixelSize(of: thumbnail)?.height == 150)
+    }
+
+    @Test("An SVG cover is drawn from the image file it links to")
+    func svgCoverWithLinkedImage() async throws {
+        let url = try await svgCoverBook(
+            svg: #"<image width="1" height="1" href="art.png"/>"#,
+            extra: [("epub/images/art.png", try EPUBFixture.png(width: 100, height: 150))]
+        )
+        defer { EPUBFixture.cleanUp(url) }
+
+        let metadata = try await EPUBMetadataReader.read(fileAt: url)
+        #expect(metadata.coverThumbnail != nil)
+    }
+
+    @Test(
+        "An SVG cover without a usable raster image has no thumbnail",
+        arguments: [
+            #"<rect width="1" height="1"/>"#,
+            #"<image href="data:image/svg+xml;utf8,%3Csvg/%3E"/>"#,
+            #"<image href="data:image/png;base64,not-an-image"/>"#,
+            #"<image href="cover.svg"/>"#,
+            #"<image href="../../../outside.png"/>"#,
+        ]
+    )
+    func svgCoverWithoutRaster(svg: String) async throws {
+        let url = try await svgCoverBook(svg: svg)
+        defer { EPUBFixture.cleanUp(url) }
+
+        let metadata = try await EPUBMetadataReader.read(fileAt: url)
+        #expect(metadata.coverThumbnail == nil)
+    }
+
+    /// A book laid out like a Standard Ebooks one, whose cover is `epub/images/cover.svg` with `svg` as its body.
+    private func svgCoverBook(svg: String, extra: [(String, Data)] = []) async throws -> URL {
+        let cover = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1400 2100">
+            \(svg)
+            </svg>
+            """
+        let package = EPUBFixture.package(
+            metadata: "<dc:title>Book</dc:title>",
+            manifest: """
+                <item href="images/cover.svg" id="cover.svg" media-type="image/svg+xml" properties="cover-image"/>
+                """
+        )
+        return try await EPUBFixture.book(
+            opfPath: "epub/content.opf",
+            package: package,
+            extra: [("epub/images/cover.svg", Data(cover.utf8))] + extra
+        )
+    }
+
     @Test("Cover from the guide's cover page")
     func coverFromGuide() async throws {
         let page = """

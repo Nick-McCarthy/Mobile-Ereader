@@ -32,6 +32,8 @@ struct AppEnvironment: Sendable {
     let eraser: AppDataEraser
     /// UI tests only (`-UITestLinkedFolder`): an empty folder to link as the iCloud source at launch.
     let uiTestLinkedFolder: URL?
+    /// UI tests only (`-UITestImportFolder <path>`): EPUBs to import at launch, for the App Store screenshots.
+    let uiTestImportFolder: URL?
     /// UI tests only: the downloaded seed book's file. A small EPUB; text with `-UITestCorruptBook`; a book that
     /// tries to reach the network with `-UITestRemoteLoadingBook`; one marked as DRM-protected with
     /// `-UITestDRMBook`; a reader QA book with `-UITestQABook <name>` (`UITestQABook`, P5.8); and none at all with
@@ -44,6 +46,7 @@ struct AppEnvironment: Sendable {
         usesKeychain: Bool = true,
         uiTestSeedBooks: [Book] = [],
         uiTestLinkedFolder: URL? = nil,
+        uiTestImportFolder: URL? = nil,
         uiTestBookFile: Data? = nil,
         oauthApps: OAuthApps = .none,
         authenticator: (any WebAuthenticator)? = nil
@@ -89,6 +92,7 @@ struct AppEnvironment: Sendable {
             tokenCleanup: tokenCleanup
         )
         self.uiTestLinkedFolder = uiTestLinkedFolder
+        self.uiTestImportFolder = uiTestImportFolder
         self.uiTestBookFile = uiTestBookFile
     }
 
@@ -115,6 +119,30 @@ struct AppEnvironment: Sendable {
         if uiTestSeedBooks.contains(where: { $0.id == "uitest-book" }) {
             await seedUITestCollections()
             await seedUITestSeries()
+        }
+        if let uiTestImportFolder { await importUITestFolder(uiTestImportFolder) }
+    }
+
+    /// Imports the folder's EPUBs, in name order, as the user's *Import a File* would. Each subfolder's books also
+    /// go into a collection named after it. The App Store screenshots use it (P6.5, docs/CI_AND_BUILD.md).
+    private func importUITestFolder(_ folder: URL) async {
+        let manager = FileManager.default
+        let items = (try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
+        for item in items.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            if item.pathExtension.lowercased() == "epub" {
+                _ = try? await importer.importBook(from: item, duplicates: .keepBoth)
+            } else if (try? item.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true,
+                let collection = try? await repositories.collections.createCollection(named: item.lastPathComponent)
+            {
+                let books = (try? manager.contentsOfDirectory(at: item, includingPropertiesForKeys: nil)) ?? []
+                for book in books.sorted(by: { $0.lastPathComponent < $1.lastPathComponent })
+                where book.pathExtension.lowercased() == "epub" {
+                    guard let imported = try? await importer.importBook(from: book, duplicates: .keepBoth) else {
+                        continue
+                    }
+                    try? await repositories.collections.addBook(imported.id, toCollection: collection.id)
+                }
+            }
         }
     }
 
@@ -242,12 +270,17 @@ struct AppEnvironment: Sendable {
                     try FileManager.default.createDirectory(at: books, withIntermediateDirectories: true)
                     folder = books
                 }
+                var importFolder: URL?
+                if let flag = arguments.firstIndex(of: "-UITestImportFolder"), flag + 1 < arguments.count {
+                    importFolder = URL(fileURLWithPath: arguments[flag + 1], isDirectory: true)
+                }
                 return AppEnvironment(
                     database: try AppDatabase.inMemory(),
                     files: files,
                     usesKeychain: false,
                     uiTestSeedBooks: seed,
                     uiTestLinkedFolder: folder,
+                    uiTestImportFolder: importFolder,
                     uiTestBookFile: seedBookFile(for: arguments)
                 )
             }
