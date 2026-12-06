@@ -364,12 +364,18 @@ struct TokenProviderTests {
     @Test("Tokens from a sign-in never reach UserDefaults")
     func notInUserDefaults() async throws {
         let (provider, store, _) = try makeProvider(tokens: nil, replies: [])
-        let tokens = OAuthTokens(accessToken: "unique-access-7f3a", refreshToken: "unique-refresh-7f3a", expiresAt: nil)
+        // A marker with letters outside hex, so no UUID or hash elsewhere in the defaults can contain it by chance.
+        let marker = "qzxwvk"
+        let tokens = OAuthTokens(
+            accessToken: "unique-access-\(marker)",
+            refreshToken: "unique-refresh-\(marker)",
+            expiresAt: nil
+        )
         try await provider.signedIn(with: tokens)
         #expect(try store.tokens(forSource: "S1") == tokens)
 
         let defaults = UserDefaults.standard.dictionaryRepresentation().map { "\($0.key)=\($0.value)" }
-        #expect(!defaults.contains { $0.contains("7f3a") })
+        #expect(!defaults.contains { $0.contains(marker) })
     }
 
     @Test("Keychain items are per source, this-device-only, and readable after first unlock")
