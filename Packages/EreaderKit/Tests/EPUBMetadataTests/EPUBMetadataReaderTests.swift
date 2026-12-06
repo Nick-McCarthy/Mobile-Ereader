@@ -146,6 +146,30 @@ struct EPUBMetadataReaderTests {
         #expect(metadata.coverThumbnail != nil)
     }
 
+    /// Standard Ebooks lists an author's other roles too, here before "aut"; a contributor stays out.
+    @Test("An author with several roles, \"aut\" among them, is an author")
+    func authorWithSeveralRoles() async throws {
+        let package = EPUBFixture.package(
+            metadata: """
+                <dc:title>Frankenstein</dc:title>
+                <dc:creator id="author">Mary Shelley</dc:creator>
+                <meta property="file-as" refines="#author">Shelley, Mary</meta>
+                <meta property="role" refines="#author" scheme="marc:relators">ann</meta>
+                <meta property="role" refines="#author" scheme="marc:relators">aut</meta>
+                <meta property="role" refines="#author" scheme="marc:relators">dto</meta>
+                <dc:creator id="ill">Someone Else</dc:creator>
+                <meta property="role" refines="#ill" scheme="marc:relators">ill</meta>
+                <meta property="role" refines="#ill" scheme="marc:relators">ann</meta>
+                """
+        )
+        let url = try await EPUBFixture.book(package: package)
+        defer { EPUBFixture.cleanUp(url) }
+
+        let metadata = try await EPUBMetadataReader.read(fileAt: url)
+        #expect(metadata.authors.map(\.name) == ["Mary Shelley"])
+        #expect(metadata.authors.first?.fileAs == "Shelley, Mary")
+    }
+
     /// Standard Ebooks' covers are SVGs that draw a JPEG (embedded as a `data:` URI) under a title box.
     @Test("An SVG cover is drawn from the raster image it embeds")
     func svgCoverWithEmbeddedImage() async throws {

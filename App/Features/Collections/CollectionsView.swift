@@ -74,7 +74,9 @@ struct CollectionsView: View {
         .pickerStyle(.segmented)
         .padding(.horizontal)
         .padding(.vertical, 8)
-        .background(.bar)
+        // Only behind the picker: by default a material extends into the safe area, where it covered (and blurred)
+        // the large "Collections" title above it.
+        .background(.bar, ignoresSafeAreaEdges: [])
         .accessibilityIdentifier("collections-mode")
     }
 

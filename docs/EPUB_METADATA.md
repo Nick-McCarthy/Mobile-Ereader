@@ -47,7 +47,7 @@ Local files (imports, already-downloaded books, and iCloud/Files items) are pars
 ## Implementation (`EPUBMetadata` module)
 - `EPUBMetadataReader.read(fileAt:limits:)` returns `EPUBMetadata`: optional title, `[EPUBAuthor]` (name + file-as), `publicationDate` (normalised ISO: `1998`, `1998-07`, or `1998-07-14`) and `publicationDateSort` (`yyyymmdd`, missing parts as `00`), series name and position, language, publisher, description, identifier (the package's `unique-identifier` preferred), and the cover's archive path plus a JPEG thumbnail.
 - Missing fields are nil. `Book.init` (Persistence) applies the placeholders, so the parser never stores placeholder text.
-- Creators count as authors when their role is `aut` or they have no role at all; other roles (`edt`, `ill`, …) are dropped.
+- Creators count as authors when `aut` is among their roles (a creator can have several role refinements: Standard Ebooks lists an author as `ann`, `aut`, `dto`, …) or they have no role at all; creators with only other roles (`edt`, `ill`, …) are dropped.
 - Calibre's `0101-01-01` "unknown date" sentinel is treated as no date.
 - Cover candidates are tried in the priority order above. A candidate that is missing, over the limits, or not decodable is skipped and the next one is tried. The thumbnail is made with ImageIO (decodes at the reduced size); saving it to `Caches/Covers/<bookId>.jpg` is the caller's job (P1.5 / sync).
 - Entry lookups fall back to a case-insensitive match, because some books' links don't match the archive's capitalisation.

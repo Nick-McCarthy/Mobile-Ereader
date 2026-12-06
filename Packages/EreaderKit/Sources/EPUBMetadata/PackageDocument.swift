@@ -73,13 +73,15 @@ struct PackageDocument: Sendable {
         coverItemId = element.descendants(named: "meta").first { $0["name"] == "cover" }?["content"]
     }
 
-    /// Creators whose role is "aut" (EPUB 2 attribute or EPUB 3 refinement), plus creators with no role.
+    /// Creators with the role "aut" (EPUB 2 attribute or EPUB 3 refinement) among their roles, plus creators with no
+    /// role. A creator can have several role refinements: Standard Ebooks lists an author's other roles (annotator,
+    /// dedicator) too, sometimes before "aut".
     private static func authors(_ creators: [MarkupElement], refinements: Refinements) -> [EPUBAuthor] {
         creators.compactMap { creator in
             guard let name = creator.trimmedText else { return nil }
             let id = creator["id"]
-            let role = creator["role"] ?? refinements.value("role", for: id)
-            guard role == nil || role?.lowercased() == "aut" else { return nil }
+            let roles = creator["role"].map { [$0] } ?? refinements.values("role", for: id)
+            guard roles.isEmpty || roles.contains(where: { $0.lowercased() == "aut" }) else { return nil }
             let rawFileAs = creator["file-as"] ?? refinements.value("file-as", for: id) ?? ""
             let fileAs = rawFileAs.trimmingCharacters(in: .whitespacesAndNewlines)
             return EPUBAuthor(name: name, fileAs: fileAs.isEmpty ? nil : fileAs)
@@ -114,7 +116,8 @@ struct PackageDocument: Sendable {
 
 /// EPUB 3 `<meta refines="#id" property="…">value</meta>` lookups.
 private struct Refinements {
-    private var values: [String: [String: String]] = [:]
+    /// Every value of each property, in document order, by the id it refines.
+    private var values: [String: [String: [String]]] = [:]
 
     init(_ metas: [MarkupElement]) {
         for meta in metas {
@@ -124,14 +127,18 @@ private struct Refinements {
             let id = String(refines.dropFirst())
             // Compare property names without any vocabulary prefix.
             let name = Markup.localName(property)
-            if values[id, default: [:]][name] == nil {
-                values[id, default: [:]][name] = value
-            }
+            values[id, default: [:]][name, default: []].append(value)
         }
     }
 
+    /// The first value of the property refining `id`.
     func value(_ property: String, for id: String?) -> String? {
-        guard let id else { return nil }
-        return values[id]?[property]
+        values(property, for: id).first
+    }
+
+    /// Every value of the property refining `id`, in document order.
+    func values(_ property: String, for id: String?) -> [String] {
+        guard let id else { return [] }
+        return values[id]?[property] ?? []
     }
 }

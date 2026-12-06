@@ -27,21 +27,7 @@ final class AppStoreScreenshotTests: XCTestCase {
         choose(app, menu: "View", item: "List")
         shoot(app, "1 Library list")
 
-        // By author, as a grid of covers.
-        choose(app, menu: "Sort", item: "Author")
-        choose(app, menu: "View", item: "Grid")
-        shoot(app, "2 Library grid")
-
-        // Collections (from the folder's subfolders) and series (from the books' own metadata).
-        app.tabBars.buttons["Collections"].tap()
-        shoot(app, "3 Collections")
-        let series = app.segmentedControls.buttons["Series"]
-        XCTAssertTrue(series.waitForExistence(timeout: 10))
-        series.tap()
-        shoot(app, "4 Series")
-
-        // A page of a book, part way in.
-        libraryTab.tap()
+        // A page of a book part way in: Alice, near the top of the list by title, so no scrolling is needed.
         openBook(app, titled: "Alice")
         let slider = app.sliders["reader-progress-slider"]
         showBars(app)
@@ -66,9 +52,22 @@ final class AppStoreScreenshotTests: XCTestCase {
         settle(2)
         showBars(app)
         shoot(app, "7 Reader in Sepia")
-
-        // The library in the Sepia appearance.
         app.navigationBars.buttons["Library"].tap()
+
+        // A grid of covers by publication date: no letter bars, so the screen is full. A new grid starts at the top.
+        choose(app, menu: "View", item: "Grid")
+        choose(app, menu: "Sort", item: "Publication Date")
+        shoot(app, "2 Library grid")
+
+        // Collections (from the folder's subfolders) and series (from the books' own metadata).
+        app.tabBars.buttons["Collections"].tap()
+        shoot(app, "3 Collections")
+        let series = app.segmentedControls.buttons["Series"]
+        XCTAssertTrue(series.waitForExistence(timeout: 10))
+        series.tap()
+        shoot(app, "4 Series")
+
+        // The library in the Sepia appearance, as the grid it was left in.
         app.tabBars.buttons["Settings"].tap()
         let appearance = app.collectionViews.buttons["Appearance"].firstMatch
         XCTAssertTrue(appearance.waitForExistence(timeout: 10))
