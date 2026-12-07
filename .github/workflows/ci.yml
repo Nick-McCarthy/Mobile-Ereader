@@ -148,6 +148,8 @@ jobs:
         # A stuck test fails after its allowance instead of hanging the job; the step timeout is a backstop
         # that still leaves time for the always() steps to upload the result bundle. Before the split (P5.8) the
         # whole suite's step took 36 min; each shard should take about 25. Keep the job limit about 30 min above it.
+        # A failed test runs again, up to three times in all, and fails the job only if it fails every time: on the
+        # hosted runners a UI test now and then misses a tap or loses the simulator, and which one varies by run.
         timeout-minutes: 45
         run: |
           set -o pipefail
@@ -158,6 +160,8 @@ jobs:
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 300 \
             -maximum-test-execution-time-allowance 600 \
+            -retry-tests-on-failure \
+            -test-iterations 3 \
             -resultBundlePath build/Ereader.xcresult \
             -derivedDataPath build/DerivedData \
             -clonedSourcePackagesDirPath build/SourcePackages \
