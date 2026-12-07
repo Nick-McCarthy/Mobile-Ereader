@@ -11,6 +11,9 @@ final class LibraryPerformanceTests: XCTestCase {
 
     @MainActor
     func testScrollingFiveThousandBooks() throws {
+        // Four rounds of 16 swipes (the first isn't counted) take 5–6 minutes on CI, past the 300 s each test is
+        // allowed there (ci.yml); one stopped for it fails the run, though xcbeautify still shows it passed.
+        executionTimeAllowance = 600
         let app = launchWithManyBooks()
         let grid = app.scrollViews.firstMatch
         let options = XCTMeasureOptions()
