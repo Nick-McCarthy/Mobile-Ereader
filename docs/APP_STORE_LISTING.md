@@ -5,11 +5,25 @@ What goes into App Store Connect for the public release, ready to paste. The rul
 app reads, stores, or sends must update the privacy answers here and the
 [privacy policy](https://nick-mccarthy.github.io/Mobile-Ereader/privacy/) (`site/privacy/index.html`).
 
-## Still to decide (owner)
-- **App name:** chosen: **Moth Ereader** (also the name under the icon, `CFBundleDisplayName`). App Store Connect
-  says whether it's free when you enter it; if it's taken, pick another and change it in both places.
-- **Price:** free or paid.
-- **Screenshots:** from a Pro Max or Plus iPhone, or made in CI by a UI test (see [Screenshots](#screenshots)).
+## Decided (owner)
+- **App name:** **Moth Ereader** (also the name under the icon, `CFBundleDisplayName`). App Store Connect says
+  whether it's free when you enter it; if it's taken, pick another and change it in both places.
+- **Price:** **$2.99** (USD), a one-time purchase; no in-app purchases. Apple sets the matching price in each
+  country.
+- **Seller:** the owner as an **individual**: the App Store shows **Nick McCarthy** as the seller (an individual
+  account always shows the account holder's legal name). Selling under a business name would need an Organization
+  account: a registered legal entity, a D-U-N-S number, and a website on the business's own domain.
+- **Screenshots:** made in CI by the *App Store screenshots* workflow (see [Screenshots](#screenshots)).
+
+## Before a paid app can be submitted (owner, in App Store Connect)
+- **Business › Agreements:** accept the **Paid Apps** agreement, and add a **bank account** and the **tax forms**
+  (a W-9 in the US). A paid app can't be submitted until they're active.
+- **App Store Small Business Program:** apply, so Apple's commission is 15% instead of 30%. At $2.99 that's about
+  $2.54 a sale before any VAT included in the price; Apple collects and pays sales tax and VAT.
+- **EU trader status (Digital Services Act):** a paid app is a trader's, and the EU storefronts then show the
+  seller's **address, phone number, and email** publicly. For an individual these are your own; Apple verifies
+  them. The alternative is to leave the EU's countries out in *Pricing and Availability*.
+- **Pricing and Availability:** choose $2.99, and the countries.
 
 ## App information
 | Field | Value |
@@ -18,9 +32,9 @@ app reads, stores, or sends must update the privacy answers here and the
 | Subtitle (30 characters) | Your EPUB library, your cloud |
 | Category | Books (secondary: none) |
 | Privacy Policy URL | https://nick-mccarthy.github.io/Mobile-Ereader/privacy/ |
-| Support URL | https://github.com/Nick-McCarthy/Mobile-Ereader/issues |
+| Support URL | https://nick-mccarthy.github.io/Mobile-Ereader/support/ (`site/support/index.html`: the contact email, and help with adding books, books that won't open, and your data) |
 | Marketing URL | optional: https://nick-mccarthy.github.io/Mobile-Ereader/ |
-| Copyright | 2026 *the owner's name or business* |
+| Copyright | 2026 Nick McCarthy |
 | Age rating | Answer *None* / *No* throughout the questionnaire: the app has no user-generated content it shows others, no web browsing of its own (links in books open in Safari's viewer), no chat, and no purchases. Expect 4+. |
 | Content rights | Likely **No** (it doesn't contain, show, or access third-party content of its own): the app ships no books and opens only files the user brings. If the question's wording has changed, answer for that: the user's own files, nothing supplied by the app. |
 | Encryption | Answered by the app: `ITSAppUsesNonExemptEncryption = NO` (only Apple's HTTPS). |
@@ -57,7 +71,8 @@ No sign-in is needed to test it:
 Folders can also be linked, so new books appear by themselves: Settings > Book Sources > iCloud Drive / Files, then
 choose a folder in Files. Dropbox and OneDrive work the same way after signing in to the user's own account; the app
 asks for read-only access and never changes the user's files. Sign-in is used only to read the user's files, not as
-an account for the app, so Sign in with Apple doesn't apply (Guideline 4.8).
+an account for the app, so Sign in with Apple doesn't apply (Guideline 4.8). The app is a one-time purchase, with
+no in-app purchases or subscriptions.
 
 Settings > About & Privacy has the privacy policy and "Delete All App Data", which deletes everything the app has
 stored and unlinks every source. Each source can also be unlinked on its own.
@@ -109,7 +124,18 @@ Works with VoiceOver and Dynamic Type. Moth Ereader reads EPUB books without DRM
 ```
 
 ## Screenshots
-Required: the 6.9-inch iPhone size (for example 1290 × 2796 or 1320 × 2868; App Store Connect lists what it
-accepts), which it scales down for smaller iPhones. iPhone only, so no iPad screenshots. Six suggested, in order:
-the library grid, a page in the reader, the Aa drawer, Settings › Book Sources, the Collections tab, and the
-contents or bookmarks. Public-domain books only: no copyrighted covers or text.
+Required: the 6.9-inch iPhone size, which App Store Connect scales down for smaller iPhones. iPhone only, so no
+iPad screenshots. Public-domain books only: no copyrighted covers or text.
+
+The *App Store screenshots* workflow takes them (Actions › App Store screenshots › Run workflow; details in
+[`CI_AND_BUILD.md`](CI_AND_BUILD.md#app-store-screenshots)): eight PNGs at 1320 × 2868 with Standard Ebooks' books
+and a clean status bar, in the run's `app-store-screenshots` artifact. Upload them to the *iPhone 6.9" Display* slot
+in this order (App Store Connect takes up to ten):
+1. Library list (by title, with the letter bars and the A–Z index)
+2. Library grid (by publication date)
+3. Collections
+4. Series
+5. Reader (a page part way into *Alice's Adventures in Wonderland*)
+6. Text and Layout (the Aa drawer, Sepia chosen)
+7. Reader in Sepia, with its tools
+8. Library in Sepia

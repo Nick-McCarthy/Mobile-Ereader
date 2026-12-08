@@ -66,7 +66,7 @@
 7. Keep the key, `.p12`, password, and `.p8` in a password manager. The certificate lasts a year: repeat steps 3, 4, and 6 then (the profile has to be regenerated with the new certificate).
 
 ### `.github/workflows/pages.yml` (pushes to `main` that change `site/`, or by hand)
-- Publishes `site/` to GitHub Pages at <https://nick-mccarthy.github.io/Mobile-Ereader/>: the privacy policy (`site/privacy/index.html`, linked from Settings › About & Privacy) and a short home page. Plain HTML and one stylesheet, with nothing loaded from other sites.
+- Publishes `site/` to GitHub Pages at <https://nick-mccarthy.github.io/Mobile-Ereader/>: the privacy policy (`site/privacy/index.html`, linked from Settings › About & Privacy), the Support page (`site/support/index.html`, the App Store's Support URL), and a short home page. Plain HTML and one stylesheet, with nothing loaded from other sites.
 - Uses GitHub's own Pages actions, pinned by commit, in the `github-pages` environment. One-time setup (owner): **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 - A pull request that changes only `site/` builds nothing in CI (it counts as docs).
 
