@@ -80,7 +80,7 @@ stored and unlinks every source. Each source can also be unlinked on its own.
 
 ## Promotional text (170 characters; can change without a new version)
 ```text
-Read your own EPUB books, synced from a folder in iCloud Drive, Dropbox, or OneDrive. No account, no tracking: your library stays on your iPhone.
+No ads, no tracking, no account. Read the EPUB books you own, from iCloud Drive, Dropbox, OneDrive, or your iPhone. Your books stay yours.
 ```
 
 ## Keywords (100 characters, commas, no spaces)
@@ -91,36 +91,49 @@ epub,ebook,books,reading,library,offline,novel,literature,sepia,fonts,bookmarks,
 ```
 
 ## Description (4000 characters)
-Check each claim against the app before submitting: a feature removed or renamed must come out of this text.
+Written for about an 8th-grade reading level (short sentences, everyday words), so anyone can follow it. It
+leads with what sets the app apart: **no ads**, **your books belong to you**, and **privacy**. It names no other
+store: Apple can reject a description that mentions other platforms or uses their trademarks. Check each claim
+against the app before submitting: a feature removed or renamed must come out of this text.
 ```text
-Moth Ereader is a calm, private reader for the EPUB books you already own.
+Moth Ereader is a simple, private reader for the EPUB books you own.
 
-YOUR BOOKS, FROM WHERE THEY ARE
-• Link a folder in iCloud Drive, Dropbox, or OneDrive, and every EPUB in it, and in the folders inside it, appears in your library, with its title, author, and cover.
-• New books show up when you sync. Books download when you open them, and stay readable offline.
-• Access is read-only: the app never changes, moves, or deletes your files.
-• Or import EPUB files straight from the Files app, with nothing to link.
+NO ADS
+• No ads. No pop-ups. No one trying to sell you something while you read.
+• Pay once, and the whole app is yours. There's nothing more to buy.
 
-A LIBRARY THAT STAYS TIDY
-• Browse as a grid of covers or a list, or grouped by collection.
-• Sort by title, author, publication date, or what you read last, and search titles, authors, series, and collections.
-• Make collections, and keep series in order.
-• Edit a book's details and cover.
+YOUR BOOKS BELONG TO YOU
+When you buy a book, you should get to decide what to do with it. Some stores lock the books you buy inside their own app. If you leave that store, your books can't come with you. Moth Ereader works the other way.
+• Keep your books where you like: in iCloud Drive, Dropbox, or OneDrive, or right on your iPhone.
+• Your books stay plain EPUB files. You can move them, back them up, or open them in another app.
+• The app only reads your files. It never changes, moves, or deletes them.
 
-READING, YOUR WAY
-• Choose the font (including accessibility fonts), text size, line and letter spacing, and alignment.
-• White, sepia, dark, or your own page and text colours, with a contrast check.
-• Turn pages, or scroll continuously.
-• Bookmarks, the table of contents, and a slider through the whole book.
-• Tap the page to show the controls; otherwise it's just the book.
+YOUR PRIVACY COMES FIRST
+• No account to make. You only sign in if you link Dropbox or OneDrive.
+• Nothing is tracked, and nothing is sent to us. We don't even have a server.
+• Your library, your place in each book, and your bookmarks stay on your iPhone.
+• You can delete everything at any time in Settings.
 
-PRIVATE BY DESIGN
-• No account to make, and nothing to sign in to unless you link a cloud service.
-• No ads, no analytics, no tracking. Nothing is collected.
-• Your library, reading positions, and bookmarks stay on your iPhone.
-• Delete everything at any time in Settings.
+BRING IN YOUR BOOKS
+• Link a folder, and every EPUB in it shows up in your library with its title, author, and cover. Books in the folders inside it show up too.
+• Sync to find new books. A book downloads when you open it, and then you can read it offline.
+• Or add EPUB files from the Files app.
 
-Works with VoiceOver and Dynamic Type. Moth Ereader reads EPUB books without DRM; it doesn't sell books or include any.
+A TIDY LIBRARY
+• See your books as a grid of covers or as a list.
+• Sort by title, author, date, or what you read last. Jump to any letter with the A–Z index.
+• Search by title, author, series, or collection.
+• Make collections, and keep each series in order.
+• Fix a book's details, or give it a new cover.
+
+READ YOUR WAY
+• Pick the font, the text size, and the spacing. Easy-to-read fonts are included.
+• Choose white, sepia, or dark pages, or pick your own colors. The app warns you if the text gets hard to read.
+• Turn pages, or scroll.
+• Add bookmarks, jump to any chapter, or slide to any part of the book.
+• Tap the page to show the controls. The rest of the time, it's just you and the book.
+
+Moth Ereader works with VoiceOver and larger text sizes. It reads EPUB books that don't have copy protection (DRM). It doesn't sell books or come with any.
 ```
 
 ## Screenshots
