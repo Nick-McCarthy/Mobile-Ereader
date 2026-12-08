@@ -32,7 +32,7 @@ app reads, stores, or sends must update the privacy answers here and the
 | Subtitle (30 characters) | Your EPUB library, your cloud |
 | Category | Books (secondary: none) |
 | Privacy Policy URL | https://nick-mccarthy.github.io/Mobile-Ereader/privacy/ |
-| Support URL | https://github.com/Nick-McCarthy/Mobile-Ereader/issues |
+| Support URL | https://nick-mccarthy.github.io/Mobile-Ereader/support/ (`site/support/index.html`: the contact email, and help with adding books, books that won't open, and your data) |
 | Marketing URL | optional: https://nick-mccarthy.github.io/Mobile-Ereader/ |
 | Copyright | 2026 Nick McCarthy |
 | Age rating | Answer *None* / *No* throughout the questionnaire: the app has no user-generated content it shows others, no web browsing of its own (links in books open in Safari's viewer), no chat, and no purchases. Expect 4+. |
