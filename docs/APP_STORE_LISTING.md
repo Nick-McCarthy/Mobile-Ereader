@@ -137,13 +137,17 @@ Moth Ereader works with VoiceOver and larger text sizes. It reads EPUB books tha
 ```
 
 ## Screenshots
-Required: the 6.9-inch iPhone size, which App Store Connect scales down for smaller iPhones. iPhone only, so no
-iPad screenshots. Public-domain books only: no copyrighted covers or text.
+Required: **iPhone with Dynamic Island (medium display)**, 1206 × 2622 or 1179 × 2556 (iPhone 17, 17 Pro, 18 Pro
+and similar). Optional: **iPhone with Dynamic Island (large display)**, 1320 × 2868 and others (the Pro Max and Air
+sizes). Each slot rejects any other size ("File dimensions are invalid"). iPhone only, so no iPad screenshots.
+Public-domain books only: no copyrighted covers or text. Apple's current sizes: *Screenshot specifications* in App
+Store Connect Help.
 
 The *App Store screenshots* workflow takes them (Actions › App Store screenshots › Run workflow; details in
-[`CI_AND_BUILD.md`](CI_AND_BUILD.md#app-store-screenshots)): eight PNGs at 1320 × 2868 with Standard Ebooks' books
-and a clean status bar, in the run's `app-store-screenshots` artifact. Upload them to the *iPhone 6.9" Display* slot
-in this order (App Store Connect takes up to ten):
+[`CI_AND_BUILD.md`](CI_AND_BUILD.md#app-store-screenshots)): two sets of eight PNGs with Standard Ebooks' books and
+a clean status bar, in the run's artifacts. Upload `app-store-screenshots-medium-1206x2622` to the *medium display*
+slot and `app-store-screenshots-large-1320x2868` to the *large display* slot, each in this order (App Store Connect
+takes up to ten):
 1. Library list (by title, with the letter bars and the A–Z index)
 2. Library grid (by publication date)
 3. Collections

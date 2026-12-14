@@ -1,7 +1,7 @@
 import XCTest
 
-/// The App Store screenshots (P6.5), taken by the *App Store screenshots* workflow on a 6.9-inch simulator with a
-/// clean status bar. The workflow builds public-domain books from Standard Ebooks' sources into a folder and passes
+/// The App Store screenshots (P6.5), taken by the *App Store screenshots* workflow on an iPhone 17 Pro and an iPhone
+/// 17 Pro Max simulator (App Store Connect's medium and large iPhone sizes) with a clean status bar. The workflow builds public-domain books from Standard Ebooks' sources into a folder and passes
 /// its path as `TEST_RUNNER_SCREENSHOT_BOOKS`; the app imports them at launch (`-UITestImportFolder`). Without that
 /// folder the test is skipped, so ordinary CI runs don't take it. See docs/CI_AND_BUILD.md#app-store-screenshots.
 final class AppStoreScreenshotTests: XCTestCase {
@@ -27,14 +27,26 @@ final class AppStoreScreenshotTests: XCTestCase {
         choose(app, menu: "View", item: "List")
         shoot(app, "1 Library list")
 
-        // A page of a book part way in: Alice, near the top of the list by title, so no scrolling is needed.
+        // A page of text: the first chapter of Alice, near the top of the list by title, so no scrolling is needed.
+        // Reached by turning pages, checked by the chapter the progress slider reports: on CI both a slider
+        // adjustment and a jump from the contents were lost, leaving the title page showing.
         openBook(app, titled: "Alice")
-        let slider = app.sliders["reader-progress-slider"]
         showBars(app)
+        let slider = app.sliders["reader-progress-slider"]
         XCTAssertTrue(slider.waitForExistence(timeout: 10))
         XCTAssertTrue(waitUntil(timeout: 20) { slider.isEnabled }, "The book didn't finish laying out")
-        slider.adjust(toNormalizedSliderPosition: 0.12)
-        settle(4)
+        // The bars may hide as a page turns, so they're shown again before the slider is read.
+        func chapter() -> String {
+            showBars(app)
+            return slider.waitForExistence(timeout: 5) ? (slider.value as? String) ?? "" : ""
+        }
+        var turns = 0
+        while !chapter().contains("Rabbit"), turns < 15 {
+            app.swipeLeft()
+            settle(1.5)
+            turns += 1
+        }
+        XCTAssertTrue(chapter().contains("Rabbit"), "Turning pages didn't reach chapter I")
         hideBars(app)
         shoot(app, "5 Reader")
 

@@ -1,6 +1,7 @@
-# The App Store screenshots (P6.5): the app on a 6.9-inch simulator, with public-domain books from Standard Ebooks
-# and a clean status bar (9:41, full battery). Run it by hand from the Actions tab ("Run workflow"); download the
-# app-store-screenshots artifact. See docs/CI_AND_BUILD.md#app-store-screenshots.
+# The App Store screenshots (P6.5): the app on two iPhone simulators, one for each size App Store Connect takes for
+# a current iPhone, with public-domain books from Standard Ebooks and a clean status bar (9:41, full battery). Run it
+# by hand from the Actions tab ("Run workflow"); download the two app-store-screenshots-… artifacts.
+# See docs/CI_AND_BUILD.md#app-store-screenshots.
 name: App Store screenshots
 
 on:
@@ -20,17 +21,29 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Keep XCODE_VERSION in step with ci.yml. The device is the 6.9-inch size App Store Connect asks for first
-  # (1320 × 2868); its runtime is the one ci.yml's simulator uses.
+  # Keep XCODE_VERSION in step with ci.yml; the runtime is the one ci.yml's simulator uses.
   XCODE_VERSION: "26.3"
-  DEVICE: "iPhone 17 Pro Max"
   RUNTIME: "iOS-26-2"
 
 jobs:
   screenshots:
-    name: Take App Store screenshots
+    name: Take App Store screenshots (${{ matrix.size }})
     runs-on: macos-15
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # App Store Connect's required size: "iPhone with Dynamic Island (medium display)", 1206 × 2622.
+          - size: medium
+            device: "iPhone 17 Pro"
+            pixels: 1206x2622
+          # "iPhone with Dynamic Island (large display)", 1320 × 2868: optional, for the largest iPhones.
+          - size: large
+            device: "iPhone 17 Pro Max"
+            pixels: 1320x2868
+    env:
+      DEVICE: ${{ matrix.device }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -129,7 +142,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: app-store-screenshots
+          name: app-store-screenshots-${{ matrix.size }}-${{ matrix.pixels }}
           path: build/app-store-screenshots
           if-no-files-found: warn
           retention-days: 30
@@ -138,7 +151,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: screenshot-test-results
+          name: screenshot-test-results-${{ matrix.size }}
           path: build/Screenshots.xcresult
           if-no-files-found: ignore
           retention-days: 14
