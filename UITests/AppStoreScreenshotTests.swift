@@ -27,14 +27,15 @@ final class AppStoreScreenshotTests: XCTestCase {
         choose(app, menu: "View", item: "List")
         shoot(app, "1 Library list")
 
-        // A page of a book part way in: Alice, near the top of the list by title, so no scrolling is needed.
+        // A page of text: the first chapter of Alice, near the top of the list by title, so no scrolling is needed.
+        // Chosen from the contents, since a slider adjustment was lost on CI and left the title page showing.
         openBook(app, titled: "Alice")
-        let slider = app.sliders["reader-progress-slider"]
         showBars(app)
-        XCTAssertTrue(slider.waitForExistence(timeout: 10))
-        XCTAssertTrue(waitUntil(timeout: 20) { slider.isEnabled }, "The book didn't finish laying out")
-        slider.adjust(toNormalizedSliderPosition: 0.12)
-        settle(4)
+        app.navigationBars.buttons["Contents"].tap()
+        let chapter = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Rabbit")).firstMatch
+        XCTAssertTrue(chapter.waitForExistence(timeout: 10), "The contents don't list the first chapter")
+        chapter.tap()
+        settle(5)
         hideBars(app)
         shoot(app, "5 Reader")
 
