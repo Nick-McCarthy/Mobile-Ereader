@@ -1,7 +1,7 @@
 import XCTest
 
-/// The App Store screenshots (P6.5), taken by the *App Store screenshots* workflow on a 6.9-inch simulator with a
-/// clean status bar. The workflow builds public-domain books from Standard Ebooks' sources into a folder and passes
+/// The App Store screenshots (P6.5), taken by the *App Store screenshots* workflow on an iPhone 17 Pro and an iPhone
+/// 17 Pro Max simulator (App Store Connect's medium and large iPhone sizes) with a clean status bar. The workflow builds public-domain books from Standard Ebooks' sources into a folder and passes
 /// its path as `TEST_RUNNER_SCREENSHOT_BOOKS`; the app imports them at launch (`-UITestImportFolder`). Without that
 /// folder the test is skipped, so ordinary CI runs don't take it. See docs/CI_AND_BUILD.md#app-store-screenshots.
 final class AppStoreScreenshotTests: XCTestCase {
