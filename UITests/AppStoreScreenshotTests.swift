@@ -28,14 +28,25 @@ final class AppStoreScreenshotTests: XCTestCase {
         shoot(app, "1 Library list")
 
         // A page of text: the first chapter of Alice, near the top of the list by title, so no scrolling is needed.
-        // Chosen from the contents, since a slider adjustment was lost on CI and left the title page showing.
+        // Reached by turning pages, checked by the chapter the progress slider reports: on CI both a slider
+        // adjustment and a jump from the contents were lost, leaving the title page showing.
         openBook(app, titled: "Alice")
         showBars(app)
-        app.navigationBars.buttons["Contents"].tap()
-        let chapter = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Rabbit")).firstMatch
-        XCTAssertTrue(chapter.waitForExistence(timeout: 10), "The contents don't list the first chapter")
-        chapter.tap()
-        settle(5)
+        let slider = app.sliders["reader-progress-slider"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 10))
+        XCTAssertTrue(waitUntil(timeout: 20) { slider.isEnabled }, "The book didn't finish laying out")
+        // The bars may hide as a page turns, so they're shown again before the slider is read.
+        func chapter() -> String {
+            showBars(app)
+            return slider.waitForExistence(timeout: 5) ? (slider.value as? String) ?? "" : ""
+        }
+        var turns = 0
+        while !chapter().contains("Rabbit"), turns < 15 {
+            app.swipeLeft()
+            settle(1.5)
+            turns += 1
+        }
+        XCTAssertTrue(chapter().contains("Rabbit"), "Turning pages didn't reach chapter I")
         hideBars(app)
         shoot(app, "5 Reader")
 
