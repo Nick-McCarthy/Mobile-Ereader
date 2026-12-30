@@ -25,11 +25,16 @@ struct ComicSchemaTests {
         try AppDatabase.migrator.migrate(queue)
 
         try queue.read { db in
-            #expect(try AppDatabase.migrator.hasCompletedMigrations(db))
-            #expect(try String.fetchOne(db, sql: "SELECT title FROM book WHERE sourceId = 'src'") == "Kept")
-            #expect(try Int.fetchOne(db, sql: "SELECT count(*) FROM reading_position") == 1)
+            // Read outside `#expect`: a `try` inside a macro doesn't make the closure a throwing one.
+            let isComplete = try AppDatabase.migrator.hasCompletedMigrations(db)
+            let title = try String.fetchOne(db, sql: "SELECT title FROM book WHERE sourceId = 'src'")
+            let positions = try Int.fetchOne(db, sql: "SELECT count(*) FROM reading_position")
+            #expect(isComplete)
+            #expect(title == "Kept")
+            #expect(positions == 1)
             for table in ["comic_source", "comic", "comic_chapter"] {
-                #expect(try Int.fetchOne(db, sql: "SELECT count(*) FROM \(table)") == 0)
+                let count = try Int.fetchOne(db, sql: "SELECT count(*) FROM \(table)")
+                #expect(count == 0)
             }
         }
     }
@@ -55,7 +60,8 @@ struct ComicSchemaTests {
         try await database.eraseAllData()
         try await database.writer.read { db in
             for table in ["comic_source", "comic", "comic_chapter"] {
-                #expect(try Int.fetchOne(db, sql: "SELECT count(*) FROM \(table)") == 0, "\(table) not erased")
+                let count = try Int.fetchOne(db, sql: "SELECT count(*) FROM \(table)")
+                #expect(count == 0, "\(table) not erased")
             }
         }
     }
