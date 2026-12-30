@@ -2,16 +2,17 @@ import Core
 import Persistence
 import SwiftUI
 
-/// The slim banner at the top of the library: sync progress while a sync runs, otherwise a prompt when a
+/// The slim banner at the top of the library and the Comics tab: sync progress while a sync runs, otherwise a prompt when a
 /// source needs to be linked again. See docs/UI_SPEC.md (sync banner) and docs/REMOTE_SOURCES.md#robustness.
 struct SyncBanner: View {
     @Environment(\.appEnvironment) private var environment
+    @Environment(\.libraryContent) private var content
     @Environment(SyncCoordinator.self) private var sync
     @State private var needingRelink: [LibrarySource] = []
 
     var body: some View {
         Group {
-            if let progress = sync.current, let status = SyncStatusText.running(progress) {
+            if let progress = sync.current, let status = SyncStatusText.running(progress, content: content) {
                 banner {
                     ProgressView().controlSize(.small)
                     Text("\(progress.kind.serviceName): \(status)")
@@ -30,7 +31,7 @@ struct SyncBanner: View {
         .task {
             guard let environment else { return }
             do {
-                for try await sources in environment.repositories.sources.observeSources() {
+                for try await sources in environment.sources(for: content).repository.observeSources() {
                     needingRelink = sources.filter { $0.status == .needsRelink }
                 }
             } catch {

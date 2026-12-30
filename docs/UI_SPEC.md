@@ -2,7 +2,7 @@
 
 Reader screen: see [`READER.md`](READER.md). All screens must support Dynamic Type, Dark Mode, VoiceOver labels, and the iPhone SE (small) through Pro Max size classes.
 
-App root: `TabView` — **Library** · **Collections** · **Settings**.
+App root: `TabView` — **Library** · **Comics** · **Collections** · **Settings**. The Comics tab, the chapters page, the chapter viewer, and Settings › Comic Sources are in [`COMICS.md`](COMICS.md#screens).
 
 ## All screens
 - **Secondary text** (authors, captions, empty-state descriptions) uses `.secondaryText` (`App/Features/SecondaryText.swift`), not the system `.secondary`, which falls just short of 4.5:1 contrast at small sizes.

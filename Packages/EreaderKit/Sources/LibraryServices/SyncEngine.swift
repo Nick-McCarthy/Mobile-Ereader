@@ -59,6 +59,14 @@ public enum SyncOutcome: Equatable, Sendable {
     case cancelled
 }
 
+/// A sync that `SyncCoordinator` can run: the books' (`SyncEngine`) or the comics' (`ComicSyncEngine`).
+public protocol LibrarySyncing: Sendable {
+    /// Syncs the targets one after another and streams progress. Ending the stream cancels the sync.
+    func run(_ targets: [SyncTarget]) -> AsyncStream<SyncProgress>
+    /// Cancels the running sync, if any, and returns once it has stopped writing.
+    func cancelAndWait() async
+}
+
 public enum SyncEngineError: Error, Equatable, Sendable {
     /// A sync is already running. Wait for it to finish (it covers every source).
     case alreadySyncing
@@ -76,7 +84,7 @@ public enum SyncEngineError: Error, Equatable, Sendable {
 ///
 /// Sync is idempotent: a book's `remoteVersion` is only set once its metadata is saved, so after a crash or
 /// failure the next sync sees it as changed and reads it again, and books already done are skipped.
-public actor SyncEngine {
+public actor SyncEngine: LibrarySyncing {
     let books: any BookRepository
     let series: any SeriesRepository
     let sources: any LibrarySourceRepository
@@ -197,7 +205,7 @@ public actor SyncEngine {
             let root = RemoteFolder(id: source.rootId ?? "", name: "", displayPath: source.rootDisplayPath)
             let cursor = source.syncCursor.map(SyncCursor.init)
             let listing = try await retry.run {
-                try await Listing.collect(remote.enumerateEPUBs(under: root, since: cursor))
+                try await Listing.collect(remote.enumerateFiles(under: root, since: cursor))
             }
             progress.found = listing.upserts.count
 
@@ -509,7 +517,7 @@ public actor SyncEngine {
 
 // MARK: - Listing
 
-/// Everything one `enumerateEPUBs` stream reported, folded together.
+/// Everything one `enumerateFiles` stream reported, folded together.
 struct Listing: Equatable, Sendable {
     /// True if the stream sent `.reset`: books not in `upserts` are missing from the source.
     var isFull = false
@@ -555,7 +563,7 @@ enum SyncMessages {
     static let someBooksFailed = "Some books couldn't be read. Sync again to retry them."
     static let needsRelink = "Sign in again to keep syncing."
     static let busy = "The service is busy. Sync again in a few minutes."
-    static let folderMissing = "The book folder can't be found. Choose it again."
+    static let folderMissing = "The linked folder can't be found. Choose it again."
     static let offline = "You're offline. Sync again when you're connected."
     static let other = "Sync didn't finish. Check your connection and try again."
 

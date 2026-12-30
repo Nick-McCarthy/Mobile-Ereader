@@ -8,6 +8,8 @@ enum LibraryViewMode: String, CaseIterable, Identifiable {
     case collections
 
     static let storageKey = "libraryViewMode"
+    /// The Comics tab's choice, of `grid` and `list`.
+    static let comicsStorageKey = "comicsViewMode"
 
     var id: Self { self }
 
@@ -31,11 +33,12 @@ enum LibraryViewMode: String, CaseIterable, Identifiable {
 /// The toolbar's *View* menu.
 struct LibraryViewModeMenu: View {
     @Binding var mode: LibraryViewMode
+    var modes = LibraryViewMode.allCases
 
     var body: some View {
         Menu {
             Picker("View", selection: $mode) {
-                ForEach(LibraryViewMode.allCases) { mode in
+                ForEach(modes) { mode in
                     Label(mode.title, systemImage: mode.systemImage).tag(mode)
                 }
             }

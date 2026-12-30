@@ -46,10 +46,12 @@ extension LibrarySource {
     var folderLabel: String { kind.folderLabel(rootDisplayPath) }
 }
 
-/// Settings › Book Sources: one row per service, *Sync Now*, and the read-only promise. See docs/UI_SPEC.md#settings.
+/// Settings › Book Sources, and Comic Sources on a screen of their own (`libraryContent`): one row per service, *Sync
+/// Now*, and the read-only promise. See docs/UI_SPEC.md#settings.
 struct BookSourcesSection: View {
     let sources: [LibrarySource]
     @Environment(\.appEnvironment) private var environment
+    @Environment(\.libraryContent) private var content
     @Environment(SyncCoordinator.self) private var sync
     @State private var pickingFolder = false
     /// Dropbox or OneDrive while its sign-in page is up.
@@ -57,6 +59,16 @@ struct BookSourcesSection: View {
     /// Signed in to Dropbox or OneDrive; choosing the folder.
     @State private var pendingLink: PendingLink?
     @State private var errorMessage: String?
+
+    private var linking: BookSources? { environment?.sources(for: content).linking }
+
+    private var linkHint: LocalizedStringKey {
+        content == .comics ? "Choose a folder of comics to link" : "Choose a folder of books to link"
+    }
+
+    private var signInHint: LocalizedStringKey {
+        content == .comics ? "Sign in, then choose a folder of comics" : "Sign in, then choose a folder of books"
+    }
 
     var body: some View {
         Section {
@@ -71,7 +83,7 @@ struct BookSourcesSection: View {
                 .foregroundStyle(.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         } header: {
-            Text("Book Sources").foregroundStyle(.secondaryText)
+            Text(content == .comics ? "Comic Sources" : "Book Sources").foregroundStyle(.secondaryText)
         }
         .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
             guard case .success(let url) = result else { return }
@@ -98,10 +110,10 @@ struct BookSourcesSection: View {
     @ViewBuilder
     private func row(for kind: SourceKind) -> some View {
         if let source = sources.first(where: { $0.kind == kind }) {
-            NavigationLink(value: SourceRoute(id: source.id)) {
+            NavigationLink(value: SourceRoute(id: source.id, content: content)) {
                 SourceRow(kind: kind, source: source, progress: sync.progress[source.id])
             }
-        } else if environment?.bookSources.isAvailable(kind) == true {
+        } else if linking?.isAvailable(kind) == true {
             Button {
                 if kind == .iCloud {
                     pickingFolder = true
@@ -112,9 +124,7 @@ struct BookSourcesSection: View {
                 SourceRow(kind: kind, source: nil, progress: nil, signingIn: signingIn == kind)
             }
             .disabled(signingIn != nil)
-            .accessibilityHint(
-                kind == .iCloud ? "Choose a folder of books to link" : "Sign in, then choose a folder of books"
-            )
+            .accessibilityHint(kind == .iCloud ? linkHint : signInHint)
         } else {
             SourceRow(kind: kind, source: nil, progress: nil, available: false)
         }
@@ -125,7 +135,7 @@ struct BookSourcesSection: View {
         if sync.isSyncing {
             Button("Cancel Sync", role: .destructive) { sync.cancel() }
                 .foregroundStyle(.accessibleDestructive)
-        } else if sources.contains(where: { environment?.bookSources.isAvailable($0.kind) == true }) {
+        } else if sources.contains(where: { linking?.isAvailable($0.kind) == true }) {
             // Hidden rather than disabled when nothing is linked: a disabled button's text fails the contrast audit.
             Button("Sync Now") {
                 Task { await sync.sync() }
@@ -134,16 +144,16 @@ struct BookSourcesSection: View {
     }
 
     private func link(_ url: URL) async {
-        errorMessage = await FolderLinking.link(url, environment: environment, sync: sync)
+        errorMessage = await FolderLinking.link(url, content: content, environment: environment, sync: sync)
     }
 
     /// Shows the service's sign-in page; once signed in, the folder browser.
     private func signIn(to kind: SourceKind) async {
-        guard let environment else { return }
+        guard let linking else { return }
         signingIn = kind
         defer { signingIn = nil }
         do {
-            pendingLink = try await environment.bookSources.signIn(to: kind)
+            pendingLink = try await linking.signIn(to: kind)
         } catch RemoteSourceError.cancelled {
             // The user closed the sign-in page.
         } catch {
@@ -155,10 +165,10 @@ struct BookSourcesSection: View {
 
     private func finishLinking(_ pending: PendingLink, folder: RemoteFolder) {
         pendingLink = nil
-        guard let environment else { return }
+        guard let linking else { return }
         Task {
             do {
-                let source = try await environment.bookSources.finishLinking(pending, folder: folder)
+                let source = try await linking.finishLinking(pending, folder: folder)
                 await sync.sync(only: source.id)
             } catch {
                 errorMessage = String(localized: "\(pending.kind.serviceName) couldn't be linked. Try again.")
@@ -169,14 +179,15 @@ struct BookSourcesSection: View {
     /// Backing out of the folder browser signs out again, so no tokens are left without a source.
     private func cancelLinking(_ pending: PendingLink) {
         pendingLink = nil
-        guard let environment else { return }
-        Task { await environment.bookSources.cancelLinking(pending) }
+        guard let linking else { return }
+        Task { await linking.cancelLinking(pending) }
     }
 }
 
 /// Opens a linked source's detail screen.
 struct SourceRoute: Hashable {
     var id: LibrarySource.ID
+    var content: LibraryContent
 }
 
 /// A service in Settings: its name, and what's linked (folder, last sync, problems) or its sync progress.
@@ -186,6 +197,7 @@ struct SourceRow: View {
     let progress: SyncProgress?
     var available = true
     var signingIn = false
+    @Environment(\.libraryContent) private var content
 
     var body: some View {
         HStack(spacing: 12) {
@@ -217,7 +229,7 @@ struct SourceRow: View {
     private var detail: String {
         guard available else { return String(localized: "Not available in this build") }
         guard let source else { return String(localized: "Not linked") }
-        if let progress, let text = SyncStatusText.running(progress) { return text }
+        if let progress, let text = SyncStatusText.running(progress, content: content) { return text }
         switch source.status {
         case .needsRelink:
             if kind == .iCloud { return String(localized: "Choose the folder again to keep syncing") }
@@ -233,15 +245,18 @@ struct SourceRow: View {
     }
 }
 
-/// Words for a sync in progress, shared by Settings and the library banner.
+/// Words for a sync in progress, shared by Settings and the sync banner.
 enum SyncStatusText {
-    /// "Looking for books…" or "Reading 12 of 40", or nil once the sync has finished.
-    static func running(_ progress: SyncProgress) -> String? {
+    /// "Looking for books…" or "Reading 12 of 40" (books, or comics' covers), or nil once the sync has finished.
+    static func running(_ progress: SyncProgress, content: LibraryContent) -> String? {
         switch progress.phase {
         case .listing:
-            return String(localized: "Looking for books…")
+            return content == .comics
+                ? String(localized: "Looking for comics…") : String(localized: "Looking for books…")
         case .fetchingMetadata:
-            return String(localized: "Reading \(progress.processed) of \(progress.toProcess)")
+            return content == .comics
+                ? String(localized: "Reading covers, \(progress.processed) of \(progress.toProcess)")
+                : String(localized: "Reading \(progress.processed) of \(progress.toProcess)")
         case .finished:
             return nil
         }

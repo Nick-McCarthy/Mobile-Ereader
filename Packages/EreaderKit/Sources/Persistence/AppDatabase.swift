@@ -50,8 +50,8 @@ public struct AppDatabase: Sendable {
         return try AppDatabase(pool)
     }
 
-    /// Deletes every row the app stored (books, positions, bookmarks, collections, series, sources, and the search
-    /// index) in one transaction, keeping the schema, so open observations see an empty library rather than an
+    /// Deletes every row the app stored (books, positions, bookmarks, collections, series, comics, sources, and the
+    /// search index) in one transaction, keeping the schema, so open observations see an empty library rather than an
     /// error. Then compacts the file, so the deleted rows can't be recovered from it. For *Delete All App Data*
     /// (P4.4, audit F2-G2).
     public func eraseAllData() async throws {
@@ -59,7 +59,7 @@ public struct AppDatabase: Sendable {
             try db.inTransaction {
                 for table in [
                     "reading_position", "bookmark", "collection_book", "series_book", "book", "collection", "series",
-                    "library_source", "book_fts",
+                    "library_source", "book_fts", "comic_chapter", "comic", "comic_source",
                 ] {
                     try db.execute(sql: "DELETE FROM \(table)")
                 }

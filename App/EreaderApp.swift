@@ -7,6 +7,7 @@ struct EreaderApp: App {
     @State private var environment: AppEnvironment?
     @State private var importController: BookImportController?
     @State private var syncCoordinator: SyncCoordinator?
+    @State private var comicsSync: SyncCoordinator?
 
     init() {
         do {
@@ -15,6 +16,12 @@ struct EreaderApp: App {
             _importController = State(initialValue: BookImportController(importer: environment.importer))
             _syncCoordinator = State(
                 initialValue: SyncCoordinator(engine: environment.syncEngine, bookSources: environment.bookSources)
+            )
+            _comicsSync = State(
+                initialValue: SyncCoordinator(
+                    engine: environment.comics.syncEngine,
+                    bookSources: environment.comics.bookSources
+                )
             )
         } catch {
             // Leaves both nil, so the body shows the "Can't Open Library" message.
@@ -28,6 +35,7 @@ struct EreaderApp: App {
                     .environment(\.appEnvironment, environment)
                     .environment(importController)
                     .environment(syncCoordinator)
+                    .environment(\.comicsSync, comicsSync)
                     // "Open in…" and Files-app taps on an EPUB (CFBundleDocumentTypes in Info.plist).
                     .onOpenURL { url in
                         Task { await importController.importBooks([url]) }
@@ -53,12 +61,17 @@ struct EreaderApp: App {
     }
 }
 
-/// The app's three top-level tabs. See docs/UI_SPEC.md.
+/// The app's four top-level tabs. See docs/UI_SPEC.md.
 struct RootView: View {
+    @Environment(\.comicsSync) private var comicsSync
+
     var body: some View {
         TabView {
             LibraryView()
                 .tabItem { Label("Library", systemImage: "books.vertical") }
+            ComicsView()
+                .forComics(sync: comicsSync)
+                .tabItem { Label("Comics", systemImage: "book.pages") }
             CollectionsView()
                 .tabItem { Label("Collections", systemImage: "rectangle.stack") }
             SettingsView()

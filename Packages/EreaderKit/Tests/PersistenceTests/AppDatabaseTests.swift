@@ -184,6 +184,9 @@ struct AppDatabaseTests {
 // MARK: - Helpers
 
 private let expectedTables = [
+    "comic_source",
+    "comic",
+    "comic_chapter",
     "library_source",
     "book",
     "book_fts",

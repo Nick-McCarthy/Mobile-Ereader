@@ -178,7 +178,7 @@ extension LibraryView {
 }
 
 /// `.searchable`, or nothing when there's nothing to search.
-private struct LibrarySearch: ViewModifier {
+struct LibrarySearch: ViewModifier {
     @Binding var text: String
     let isEnabled: Bool
 

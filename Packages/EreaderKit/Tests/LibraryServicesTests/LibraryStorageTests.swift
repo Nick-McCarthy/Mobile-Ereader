@@ -128,7 +128,7 @@ struct LibraryStorageTests {
         _ = try files.saveCover(Data([1, 2, 3]), bookId: "imported")
         let tokens = InMemoryTokenStore()
         try tokens.save(OAuthTokens(accessToken: "a", refreshToken: "r", expiresAt: nil), forSource: source.id)
-        let cleanup = OrphanedTokenCleanup(sources: repositories.sources, stores: [.dropbox: tokens])
+        let cleanup = OrphanedTokenCleanup(sources: [repositories.sources], stores: [.dropbox: tokens])
         let eraser = AppDataEraser(
             database: database,
             files: files,

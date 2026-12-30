@@ -167,6 +167,11 @@ Spec: [`READER.md`](READER.md).
   *Status:* done: a run from `main` put a build in TestFlight, and the owner installed it on an iPhone. Written (`release.yml`, `Config/ExportOptions.plist`, Release signing in `project.yml`, the app icon). The owner registered the App ID, the App Store Connect app, the distribution certificate, and the *Moth Team Profile* profile, and holds the API key; setup steps are in [`CI_AND_BUILD.md`](CI_AND_BUILD.md#one-time-setup-owner-p01a-and-p66). The first runs found three problems, fixed in #41: malformed secrets now fail with a message naming the secret, the App Store Connect key is rebuilt as an exact PEM file, and the app target is iPhone only (as an iPad app, App Store Connect required all four orientations).
 - [ ] **P6.7 TestFlight beta → App Store submission.**
 
+## Phase 7 — Comics
+
+- [x] **P7.1 Comic reader** — a Comics tab like the library, a chapters page (title card, back button, chapter list), and a vertically scrolling chapter viewer in Readium with a back button, a chapter menu, and *Back to Top*. Comics folders are linked, synced, and unlinked apart from the books', with the folder structure explained in the app. Asked for by the owner after 1.0. See [`COMICS.md`](COMICS.md).
+  *Done when:* a linked folder with a folder per comic and a CBZ per chapter shows up in the tab, a chapter reads from top to bottom and keeps its place, and unlinking comics or books leaves the other as it was.
+
 ## Later / nice-to-have (not in concept, don't build without asking)
 - Background sync (`BGAppRefreshTask`), multiple root folders per source, cross-source duplicate detection, built-in Google Drive (needs restricted-scope assessment), WebDAV / OPDS servers (Calibre-Web, Kavita), highlights & notes, iCloud sync of reading positions/bookmarks, per-book reader preferences, iPad layout, widgets, text-to-speech (Readium TTS).
 

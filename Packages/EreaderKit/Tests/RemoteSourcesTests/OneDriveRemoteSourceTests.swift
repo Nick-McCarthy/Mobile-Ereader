@@ -158,7 +158,7 @@ struct OneDriveRemoteSourceTests {
         await http.on("GET", "\(graph)/me/drive/items/f-poe/children", children([]))
         let source = try signedIn(http)
 
-        let changes = try await collectChanges(source.enumerateEPUBs(under: booksFolder, since: SyncCursor("walk:1")))
+        let changes = try await collectChanges(source.enumerateFiles(under: booksFolder, since: SyncCursor("walk:1")))
 
         #expect(
             changes.dropLast() == [
@@ -184,7 +184,7 @@ struct OneDriveRemoteSourceTests {
         let source = try signedIn(http)
 
         await #expect(throws: RemoteHTTPError.untrustedURL) {
-            try await collectChanges(source.enumerateEPUBs(under: booksFolder, since: nil))
+            try await collectChanges(source.enumerateFiles(under: booksFolder, since: nil))
         }
         #expect(await http.requests.count == 1)
     }
@@ -228,7 +228,7 @@ struct OneDriveRemoteSourceTests {
         let source = try signedIn(http)
 
         await #expect(throws: RemoteSourceError.rateLimited(retryAfter: 12)) {
-            try await collectChanges(source.enumerateEPUBs(under: booksFolder, since: nil))
+            try await collectChanges(source.enumerateFiles(under: booksFolder, since: nil))
         }
     }
 

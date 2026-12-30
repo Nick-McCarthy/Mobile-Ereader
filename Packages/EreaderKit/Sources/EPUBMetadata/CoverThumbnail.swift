@@ -11,7 +11,14 @@ public enum CoverThumbnail {
     }
 
     /// A JPEG no larger than `maxPixelSize` on its long edge, or nil if `data` isn't a usable image.
-    static func make(from data: Data, maxPixelSize: Int, maxSourcePixels: Int, quality: Double = 0.8) -> Data? {
+    /// With `cutsTallImages`, an image much taller than a 2:3 cover is cut to its top.
+    static func make(
+        from data: Data,
+        maxPixelSize: Int,
+        maxSourcePixels: Int,
+        quality: Double = 0.8,
+        cutsTallImages: Bool = false
+    ) -> Data? {
         let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions),
             CGImageSourceGetCount(source) > 0,
@@ -23,14 +30,23 @@ public enum CoverThumbnail {
         let pixels = width.multipliedReportingOverflow(by: height)
         guard !pixels.overflow, pixels.partialValue <= maxSourcePixels else { return nil }
 
+        // Kept wide enough that the part left after the cut is a full-size cover. Bounded, because it's decoded whole.
+        let cutsImage = cutsTallImages && height > width * 2
+        let longEdge = cutsImage ? min(maxPixelSize * 2 / 3 * height / width, 8192) : maxPixelSize
+
         let thumbnailOptions: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: min(maxPixelSize, max(width, height)),
+            kCGImageSourceThumbnailMaxPixelSize: min(longEdge, max(width, height)),
         ]
-        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions as CFDictionary) else {
+        guard var image = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions as CFDictionary) else {
             return nil
+        }
+        if cutsImage {
+            let top = CGRect(x: 0, y: 0, width: image.width, height: min(image.height, image.width * 3 / 2))
+            guard let cut = image.cropping(to: top) else { return nil }
+            image = cut
         }
 
         let output = NSMutableData()

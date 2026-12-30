@@ -7,10 +7,12 @@ import UniformTypeIdentifiers
 
 /// A linked source: its folder and sync state, *Sync This Source*, *Change Folder*, *Sign In Again* (Dropbox and
 /// OneDrive, after they lost access), and *Unlink* with a confirmation that states the outcome.
-/// See docs/UI_SPEC.md#settings and docs/REMOTE_SOURCES.md.
+/// The same screen serves a linked comics folder (`libraryContent`).
+/// See docs/UI_SPEC.md#settings, docs/REMOTE_SOURCES.md, and docs/COMICS.md.
 struct SourceDetailView: View {
     let sourceId: LibrarySource.ID
     @Environment(\.appEnvironment) private var environment
+    @Environment(\.libraryContent) private var content
     @Environment(SyncCoordinator.self) private var sync
     @Environment(\.dismiss) private var dismiss
     @State private var source: LibrarySource?
@@ -20,6 +22,8 @@ struct SourceDetailView: View {
     @State private var signingIn = false
     @State private var unlinkPreview: UnlinkPreview?
     @State private var errorMessage: String?
+
+    private var services: SourceServices? { environment?.sources(for: content) }
 
     var body: some View {
         Form {
@@ -38,7 +42,7 @@ struct SourceDetailView: View {
             Task { await changeFolder(to: url) }
         }
         .sheet(isPresented: $browsingFolders) {
-            if let source, let remote = environment?.bookSources.remote(for: source) {
+            if let source, let remote = services?.linking.remote(for: source) {
                 RemoteFolderBrowser(
                     kind: source.kind,
                     remote: remote,
@@ -61,13 +65,23 @@ struct SourceDetailView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { preview in
-            Text(
-                """
-                ^[\(preview.notDownloaded) book](inflect: true) not downloaded will be removed from your library. \
-                ^[\(preview.downloaded) downloaded book](inflect: true) will stay. \
-                Your files in \(source?.kind.serviceName ?? "") won't be changed.
-                """
-            )
+            if content == .comics {
+                Text(
+                    """
+                    ^[\(preview.notDownloaded) chapter](inflect: true) not downloaded will be removed from Comics. \
+                    ^[\(preview.downloaded) downloaded chapter](inflect: true) will stay. \
+                    Your books, and your files in \(source?.kind.serviceName ?? ""), won't be changed.
+                    """
+                )
+            } else {
+                Text(
+                    """
+                    ^[\(preview.notDownloaded) book](inflect: true) not downloaded will be removed from your library. \
+                    ^[\(preview.downloaded) downloaded book](inflect: true) will stay. \
+                    Your files in \(source?.kind.serviceName ?? "") won't be changed.
+                    """
+                )
+            }
         }
         .alert(
             "Something Went Wrong",
@@ -78,9 +92,9 @@ struct SourceDetailView: View {
             Text(errorMessage ?? "")
         }
         .task {
-            guard let environment else { return }
+            guard let services else { return }
             do {
-                for try await sources in environment.repositories.sources.observeSources() {
+                for try await sources in services.repository.observeSources() {
                     source = sources.first { $0.id == sourceId }
                     if source == nil { dismiss() }
                 }
@@ -94,7 +108,9 @@ struct SourceDetailView: View {
     private func details(_ source: LibrarySource) -> some View {
         Section {
             InfoRow(label: "Folder", value: source.folderLabel)
-            if let progress = sync.progress[source.id], let running = SyncStatusText.running(progress) {
+            if let progress = sync.progress[source.id],
+                let running = SyncStatusText.running(progress, content: content)
+            {
                 InfoRow(label: "Sync", value: running)
             } else if let synced = source.lastSyncedAt {
                 InfoRow(label: "Last Synced", value: synced.formatted(.relative(presentation: .named)))
@@ -102,7 +118,7 @@ struct SourceDetailView: View {
                 InfoRow(label: "Last Synced", value: String(localized: "Not yet"))
             }
             if let progress = sync.progress[source.id], case .finished = progress.phase {
-                InfoRow(label: "Books Found", value: progress.found.formatted())
+                InfoRow(label: content == .comics ? "Chapters Found" : "Books Found", value: progress.found.formatted())
                 if progress.errors > 0 {
                     InfoRow(label: "Couldn't Read", value: progress.errors.formatted())
                 }
@@ -167,9 +183,9 @@ struct SourceDetailView: View {
     }
 
     private func changeFolder(to url: URL) async {
-        guard let environment else { return }
+        guard let services else { return }
         do {
-            try await environment.bookSources.changeFolder(of: sourceId, to: url)
+            try await services.linking.changeFolder(of: sourceId, to: url)
             await sync.sync(only: sourceId)
         } catch {
             errorMessage = String(localized: "Choose a folder you can open in the Files app, then try again.")
@@ -177,9 +193,9 @@ struct SourceDetailView: View {
     }
 
     private func changeFolder(to folder: RemoteFolder) async {
-        guard let environment else { return }
+        guard let services else { return }
         do {
-            try await environment.bookSources.changeFolder(of: sourceId, to: folder)
+            try await services.linking.changeFolder(of: sourceId, to: folder)
             await sync.sync(only: sourceId)
         } catch {
             errorMessage = String(localized: "The folder couldn't be changed. Try again.")
@@ -188,11 +204,11 @@ struct SourceDetailView: View {
 
     /// Signs in to Dropbox or OneDrive again, keeping the folder, then syncs (which clears *Needs Attention*).
     private func signInAgain(_ source: LibrarySource) async {
-        guard let environment else { return }
+        guard let services else { return }
         signingIn = true
         defer { signingIn = false }
         do {
-            try await environment.bookSources.signInAgain(source)
+            try await services.linking.signInAgain(source)
             await sync.sync(only: sourceId)
         } catch RemoteSourceError.cancelled {
             // The user closed the sign-in page.
@@ -204,16 +220,16 @@ struct SourceDetailView: View {
     }
 
     private func prepareUnlink() async {
-        guard let environment else { return }
-        unlinkPreview = try? await environment.unlinker.preview(sourceId: sourceId)
+        guard let services else { return }
+        unlinkPreview = try? await services.preview(sourceId)
     }
 
     private func unlink() async {
-        guard let environment, let source else { return }
+        guard let services, let source else { return }
         do {
-            let remote = environment.bookSources.remote(for: source)
+            let remote = services.linking.remote(for: source)
             // The source list observed above then drops this source and closes the screen.
-            try await environment.unlinker.unlink(sourceId: sourceId, remote: remote)
+            try await services.unlink(sourceId, remote)
         } catch {
             errorMessage = String(localized: "The source couldn't be unlinked. Try again.")
         }

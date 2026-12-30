@@ -212,7 +212,7 @@ struct DropboxRemoteSourceTests {
         let source = try signedIn(http)
         let root = RemoteFolder(id: "id:books", name: "Books", displayPath: "/Books")
 
-        let changes = try await collectChanges(source.enumerateEPUBs(under: root, since: nil))
+        let changes = try await collectChanges(source.enumerateFiles(under: root, since: nil))
 
         #expect(
             changes == [
@@ -236,7 +236,7 @@ struct DropboxRemoteSourceTests {
         await http.on("POST", listContinue, page([changed], cursor: "c3", hasMore: true), page([], cursor: "c4"))
         let source = try signedIn(http)
 
-        let changes = try await collectChanges(source.enumerateEPUBs(under: .root, since: SyncCursor("c2")))
+        let changes = try await collectChanges(source.enumerateFiles(under: .root, since: SyncCursor("c2")))
 
         #expect(
             changes == [
@@ -256,7 +256,7 @@ struct DropboxRemoteSourceTests {
         let source = try signedIn(http)
         let root = RemoteFolder(id: "id:books", name: "Books", displayPath: "/Books")
 
-        let changes = try await collectChanges(source.enumerateEPUBs(under: root, since: SyncCursor("c2")))
+        let changes = try await collectChanges(source.enumerateFiles(under: root, since: SyncCursor("c2")))
 
         #expect(
             changes == [.reset, .upsert(book("a.epub", id: "id:a", path: "/Books/a.epub")), .cursor(SyncCursor("c5"))]
@@ -271,7 +271,7 @@ struct DropboxRemoteSourceTests {
         await http.on("POST", listFolder, page([], cursor: "c9"))
         let source = try signedIn(http)
 
-        let changes = try await collectChanges(source.enumerateEPUBs(under: .root, since: SyncCursor("c2")))
+        let changes = try await collectChanges(source.enumerateFiles(under: .root, since: SyncCursor("c2")))
 
         #expect(changes == [.reset, .cursor(SyncCursor("c9"))])
     }
@@ -314,7 +314,7 @@ struct DropboxRemoteSourceTests {
         let source = try signedIn(http)
 
         await #expect(throws: RemoteSourceError.needsRelink) {
-            try await collectChanges(source.enumerateEPUBs(under: .root, since: nil))
+            try await collectChanges(source.enumerateFiles(under: .root, since: nil))
         }
     }
 
@@ -325,7 +325,7 @@ struct DropboxRemoteSourceTests {
         let source = try signedIn(http)
 
         await #expect(throws: RemoteSourceError.rateLimited(retryAfter: 30)) {
-            try await collectChanges(source.enumerateEPUBs(under: .root, since: nil))
+            try await collectChanges(source.enumerateFiles(under: .root, since: nil))
         }
     }
 

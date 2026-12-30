@@ -10,8 +10,13 @@ public struct DatabaseRepositories: Sendable {
     public let bookmarks: any BookmarkRepository
     public let readingPositions: any ReadingPositionRepository
     public let sources: any LibrarySourceRepository
+    public let comics: any ComicRepository
+    /// The folders linked for comics, apart from the books' (`sources`).
+    public let comicSources: any LibrarySourceRepository
 
     public init(database: AppDatabase) {
+        comics = DatabaseComicRepository(database: database)
+        comicSources = DatabaseLibrarySourceRepository(database: database, content: .comics)
         books = DatabaseBookRepository(database: database)
         collections = DatabaseCollectionRepository(database: database)
         series = DatabaseSeriesRepository(database: database)
@@ -473,28 +478,41 @@ public struct DatabaseReadingPositionRepository: ReadingPositionRepository {
 
 public struct DatabaseLibrarySourceRepository: LibrarySourceRepository {
     let database: AppDatabase
+    /// Which sources these are: the books' or the comics', each in a table of its own.
+    let content: LibraryContent
 
-    public init(database: AppDatabase) {
+    public init(database: AppDatabase, content: LibraryContent = .books) {
         self.database = database
+        self.content = content
+    }
+
+    private var table: String {
+        switch content {
+        case .books: "library_source"
+        case .comics: "comic_source"
+        }
     }
 
     public func observeSources() -> AsyncThrowingStream<[LibrarySource], any Error> {
-        database.observe { db in
-            let sources = try LibrarySource.fetchAll(db)
+        let table = table
+        return database.observe { db in
+            let sources = try LibrarySource.fetchAll(db, sql: "SELECT * FROM \(table)")
             let order = SourceKind.allCases
             return sources.sorted { (order.firstIndex(of: $0.kind) ?? 0) < (order.firstIndex(of: $1.kind) ?? 0) }
         }
     }
 
     public func source(id: LibrarySource.ID) async throws -> LibrarySource? {
-        try await database.writer.read { db in try LibrarySource.fetchOne(db, key: id) }
+        try await database.writer.read { db in
+            try LibrarySource.fetchOne(db, sql: "SELECT * FROM \(table) WHERE id = ?", arguments: [id])
+        }
     }
 
     public func source(kind: SourceKind) async throws -> LibrarySource? {
         try await database.writer.read { db in
             try LibrarySource.fetchOne(
                 db,
-                sql: "SELECT * FROM library_source WHERE kind = ?",
+                sql: "SELECT * FROM \(table) WHERE kind = ?",
                 arguments: [kind.rawValue]
             )
         }
@@ -503,7 +521,7 @@ public struct DatabaseLibrarySourceRepository: LibrarySourceRepository {
     public func addSource(_ source: LibrarySource) async throws {
         guard source.kind != .local else { throw RepositoryError.localIsNotASource }
         do {
-            try await database.writer.write { db in try source.insert(db) }
+            try await database.writer.write { db in try insert(source, in: db) }
         } catch let error as DatabaseError where error.extendedResultCode == .SQLITE_CONSTRAINT_UNIQUE {
             throw RepositoryError.sourceAlreadyLinked
         }
@@ -518,7 +536,7 @@ public struct DatabaseLibrarySourceRepository: LibrarySourceRepository {
         try await database.writer.write { db in
             try db.execute(
                 sql: """
-                    UPDATE library_source
+                    UPDATE \(table)
                     SET rootId = ?, rootBookmark = ?, rootDisplayPath = ?, syncCursor = NULL
                     WHERE id = ?
                     """,
@@ -529,7 +547,7 @@ public struct DatabaseLibrarySourceRepository: LibrarySourceRepository {
 
     public func saveRootBookmark(id: LibrarySource.ID, bookmark: Data?) async throws {
         try await database.writer.write { db in
-            try db.execute(sql: "UPDATE library_source SET rootBookmark = ? WHERE id = ?", arguments: [bookmark, id])
+            try db.execute(sql: "UPDATE \(table) SET rootBookmark = ? WHERE id = ?", arguments: [bookmark, id])
         }
     }
 
@@ -537,7 +555,7 @@ public struct DatabaseLibrarySourceRepository: LibrarySourceRepository {
         try await database.writer.write { db in
             try db.execute(
                 sql: """
-                    UPDATE library_source
+                    UPDATE \(table)
                     SET syncCursor = ?, status = 'ok', lastSyncedAt = ?, lastSyncError = NULL
                     WHERE id = ?
                     """,
@@ -546,8 +564,27 @@ public struct DatabaseLibrarySourceRepository: LibrarySourceRepository {
         }
     }
 
+    /// The record's own `insert` always writes to `library_source`, so this names the table.
+    private func insert(_ source: LibrarySource, in db: Database) throws {
+        try db.execute(
+            sql: """
+                INSERT INTO \(table)
+                    (id, kind, accountLabel, rootId, rootBookmark, rootDisplayPath, syncCursor, status, lastSyncedAt,
+                     lastSyncError)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+            arguments: [
+                source.id, source.kind.rawValue, source.accountLabel, source.rootId, source.rootBookmark,
+                source.rootDisplayPath, source.syncCursor, source.status.rawValue, source.lastSyncedAt,
+                source.lastSyncError,
+            ]
+        )
+    }
+
+    /// Books only: a comic source is unlinked with `ComicRepository.unlinkSource`.
     public func unlinkSource(id: LibrarySource.ID) async throws -> SourceUnlinkChanges {
-        try await database.writer.write { db in
+        guard content == .books else { throw RepositoryError.notABookSource }
+        return try await database.writer.write { db in
             let books = try Book.fetchAll(db, sql: "SELECT * FROM book WHERE sourceId = ?", arguments: [id])
             var changes = SourceUnlinkChanges()
             for book in books {
@@ -568,7 +605,7 @@ public struct DatabaseLibrarySourceRepository: LibrarySourceRepository {
     public func recordSyncFailure(id: LibrarySource.ID, status: SourceStatus, message: String?) async throws {
         try await database.writer.write { db in
             try db.execute(
-                sql: "UPDATE library_source SET status = ?, lastSyncError = ? WHERE id = ?",
+                sql: "UPDATE \(table) SET status = ?, lastSyncError = ? WHERE id = ?",
                 arguments: [status.rawValue, message, id]
             )
         }

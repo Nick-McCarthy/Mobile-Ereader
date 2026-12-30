@@ -28,6 +28,10 @@ public enum RepositoryError: Error, Equatable, Sendable {
     case sourceAlreadyLinked
     /// Local imports have no source row.
     case localIsNotASource
+    /// `unlinkSource` was called for a comic source, which `ComicRepository` unlinks.
+    case notABookSource
+    /// The comic was deleted meanwhile.
+    case comicNotFound
 }
 
 public protocol BookRepository: Sendable {

@@ -2,10 +2,12 @@ import Persistence
 import SwiftUI
 
 /// Settings tab: book sources and sync (P2.8), then *Library* (author names, collections, and series; P4.2, P4.3),
+/// *Comic Sources* (the comics' own folders; P7),
 /// *Appearance* (the app's colours outside the reader), *Storage*, and *About & Privacy* (P4.4), each a screen of its
 /// own. See docs/UI_SPEC.md#settings.
 struct SettingsView: View {
     @Environment(\.appEnvironment) private var environment
+    @Environment(\.comicsSync) private var comicsSync
     @State private var sources: [LibrarySource] = []
 
     var body: some View {
@@ -19,11 +21,15 @@ struct SettingsView: View {
             .themedScreen()
             .navigationTitle("Settings")
             .navigationDestination(for: SourceRoute.self) { route in
-                SourceDetailView(sourceId: route.id)
+                switch route.content {
+                case .books: SourceDetailView(sourceId: route.id)
+                case .comics: SourceDetailView(sourceId: route.id).forComics(sync: comicsSync)
+                }
             }
             .navigationDestination(for: SettingsRoute.self) { route in
                 switch route {
                 case .library: LibrarySettingsView()
+                case .comicSources: ComicSourcesView().forComics(sync: comicsSync)
                 case .appearance: AppearanceView()
                 case .authorNames: AuthorFormatView()
                 case .storage: StorageSettingsView()
@@ -51,6 +57,7 @@ struct SettingsView: View {
     private var librarySection: some View {
         Section {
             NavigationLink("Library", value: SettingsRoute.library)
+            NavigationLink("Comic Sources", value: SettingsRoute.comicSources)
             NavigationLink("Appearance", value: SettingsRoute.appearance)
             NavigationLink("Storage", value: SettingsRoute.storage)
             NavigationLink("About & Privacy", value: SettingsRoute.about)

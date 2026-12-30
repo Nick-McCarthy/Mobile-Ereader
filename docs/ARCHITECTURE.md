@@ -40,6 +40,7 @@ Mobile-Ereader/
 │  ├─ EreaderApp.swift
 │  ├─ Features/
 │  │  ├─ Library/                # grid / list / collections views, search, sort, context menu
+│  │  ├─ Comics/                 # Comics tab, chapters page, chapter viewer (COMICS.md)
 │  │  ├─ Collections/
 │  │  ├─ Settings/
 │  │  ├─ BookDetailsEditor/
@@ -60,14 +61,14 @@ Mobile-Ereader/
 └─ project.yml                   # XcodeGen spec (source of truth for the Xcode project)
 ```
 
-Dependency direction (no cycles): `App → LibraryServices → {RemoteSources, BookStorage, Persistence, EPUBMetadata} → Core`. `FileProtection` (the Data Protection helper) lives in Core so Persistence and BookStorage share it. Readium is imported only by `App/Features/Reader` and (optionally) `EPUBMetadata` for local files.
+Dependency direction (no cycles): `App → LibraryServices → {RemoteSources, BookStorage, Persistence, EPUBMetadata} → Core`. `FileProtection` (the Data Protection helper) lives in Core so Persistence and BookStorage share it. Readium is imported only by `App/Features/Reader`, `App/Features/Comics`, and (optionally) `EPUBMetadata` for local files.
 
 ## Runtime architecture
 
 - **State:** feature-level `@Observable` view models (`@MainActor`). They read from repositories that expose GRDB `ValueObservation` streams as `AsyncSequence`.
 - **Concurrency:** Swift structured concurrency. `SyncEngine` and `DownloadManager` are `actor`s. No `DispatchQueue` juggling in feature code.
 - **Dependency injection:** a single `AppEnvironment` struct built at launch and passed via SwiftUI `Environment`. Tests construct it with fakes (`FakeRemoteSource`, in-memory DB).
-- **Navigation:** `TabView` with *Library*, *Collections*, *Settings*; the reader is presented `fullScreenCover` from any book tap.
+- **Navigation:** `TabView` with *Library*, *Comics*, *Collections*, *Settings*; the reader is presented `fullScreenCover` from any book tap.
 
 ## File storage on device
 

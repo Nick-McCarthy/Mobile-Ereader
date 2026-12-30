@@ -86,6 +86,29 @@ actor EPUBArchive {
         return data
     }
 
+    /// The path of every file in the archive, in no particular order.
+    func filePaths() -> [String] {
+        entries.values.filter { $0.type == .file }.map(\.path)
+    }
+
+    /// The start of the entry's uncompressed bytes: `maxBytes` or a little more, or all of a shorter entry. For an
+    /// image's size. The same limits and the same one-at-a-time rule as `data(at:)`.
+    func prefix(at path: String, maxBytes: Int) async throws -> Data {
+        guard let entry = entry(at: path), entry.type == .file else { throw EPUBMetadataError.missingEntry(path) }
+        guard entry.uncompressedSize <= UInt64(limits.maxEntryBytes) else {
+            throw EPUBMetadataError.entryTooLarge(path)
+        }
+        let collector = PrefixCollector(limit: maxBytes)
+        do {
+            _ = try await archive.extract(entry) { chunk in try await collector.append(chunk) }
+        } catch is PrefixCollector.Finished {
+            // Read enough.
+        } catch {
+            throw EPUBMetadataError.unreadableArchive
+        }
+        return await collector.data
+    }
+
     /// The largest plausible compressed size: stored data is the same size, and deflate adds at most
     /// 5 bytes per 16 KB block plus a small header. The margin is generous.
     static func maxCompressedSize(forUncompressed size: UInt64) -> UInt64 {
@@ -94,6 +117,23 @@ actor EPUBArchive {
 
     private func entry(at path: String) -> Entry? {
         entries[path] ?? caseInsensitiveEntries[path.lowercased()]
+    }
+}
+
+/// Accumulates extracted chunks until there are `limit` bytes, then stops the extraction by throwing.
+private actor PrefixCollector {
+    struct Finished: Error {}
+
+    private(set) var data = Data()
+    private let limit: Int
+
+    init(limit: Int) {
+        self.limit = limit
+    }
+
+    func append(_ chunk: Data) throws {
+        data.append(chunk)
+        if data.count >= limit { throw Finished() }
     }
 }
 

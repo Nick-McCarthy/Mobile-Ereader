@@ -4,6 +4,7 @@ import SwiftUI
 /// A screen Settings pushes.
 enum SettingsRoute: Hashable {
     case library
+    case comicSources
     case appearance
     case authorNames
     case storage

@@ -86,6 +86,13 @@ Tokens are **never** stored in this table. They live in the Keychain.
 
 **Unlink** deletes the `library_source` row inside one transaction that first deletes that source's not-downloaded books, then lets `ON DELETE SET NULL` detach the downloaded ones. Deleting a detached book's file deletes its `book` row (child tables cascade).
 
+### Comics
+Migration `v3: comics` (P7.1); behaviour in [`COMICS.md`](COMICS.md).
+
+- **`comic_source`**: the folders linked for comics, with the columns of `library_source`. `DatabaseLibrarySourceRepository(content: .comics)` reads it.
+- **`comic`**: a folder of chapters. `sourceId` is NULL once detached; `folderKey` identifies it within its source; `coverVersion` is the chapter file the cover came from.
+- **`comic_chapter`**: a CBZ file, deleted with its comic. Holds the remote id, path, and version, the downloaded file and its version, `isRead`, `progression`, and `locatorJSON`. Its title comes from the file name.
+
 ### `app_settings`
 Prefer `UserDefaults` (`@AppStorage`) for simple prefs: author display format, library view mode, sort key/direction, reader defaults. Reader **per-book** overrides, if added, go in a `book_reader_prefs` table.
 
@@ -110,6 +117,7 @@ Feature code reads and writes through the protocols in `Persistence/Repositories
 | `CollectionRepository` | Collections in user order, books in a collection, memberships for the library's collections view (`observeMemberships`), every collection with its books for the Collections tab (`observeShelves`), create/rename/delete/reorder, add/remove books |
 | `SeriesRepository` | Series by name, entries (numbered first, then by title), every series with its entries for the Collections tab (`observeShelves`), a book's series, create/rename/delete, `findOrCreateSeries` (ignoring case), `setSeries` (one series per book) |
 | `BookmarkRepository` | A book's bookmarks in reading order, add/delete |
+| `ComicRepository` | Comics and chapters: lists, sync listings, covers, downloads, reading state, unlinking (P7.1) |
 | `ReadingPositionRepository` | Get/save the last position; saving also updates `book.progression` in the same transaction |
 
 - Every `observe…` method returns an `AsyncThrowingStream` backed by GRDB `ValueObservation`: the current value first, then a new value after each commit that touches the tables it read. Cancelling the consuming task stops the observation. Since P6.2 only the newest value waits for a consumer that is still busy (`bufferingNewest(1)`): a sync saves each book in its own transaction, and a 5 000-book library shouldn't queue a full list per book.

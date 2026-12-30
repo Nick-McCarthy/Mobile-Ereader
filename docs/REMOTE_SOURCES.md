@@ -14,7 +14,7 @@ protocol RemoteSource: Sendable {
     func link() async throws -> LinkedAccount          // sign in / grant access
     func unlink() async throws                         // revoke + delete credentials
     func listFolders(in folder: RemoteFolder?) async throws -> [RemoteFolder]   // folder browser
-    func enumerateEPUBs(under root: RemoteFolder, since cursor: SyncCursor?)
+    func enumerateFiles(under root: RemoteFolder, since cursor: SyncCursor?)
         -> AsyncThrowingStream<RemoteChange, Error>    // .upsert(RemoteFile) / .removed(remoteId) / .cursor(SyncCursor)
     func byteRangeReader(for file: RemoteFile) -> ByteRangeReading?  // nil if ranged reads aren't supported
     func download(_ file: RemoteFile, to destination: URL,
@@ -25,7 +25,7 @@ protocol RemoteSource: Sendable {
 `RemoteFile` holds `remoteId`, `displayPath`, `name`, `size`, `version` (provider-specific change token), `modifiedAt`.
 
 As implemented (P2.1, `RemoteSources/RemoteSource.swift`):
-- `enumerateEPUBs` returns a `RemoteChangeStream` of `RemoteChange`: `.reset`, `.upsert(RemoteFile)`, `.removed(remoteId:)`, `.cursor(SyncCursor)`. Every **full** listing (no cursor, or one the provider rejects, such as a Dropbox `reset` or a Graph `410`) starts with `.reset`. After it, any book of that source not upserted before the final `.cursor` is missing from the source. An incremental listing has no `.reset` and reports deletions as `.removed`. Every listing ends with `.cursor`, which the engine saves only after processing everything.
+- `enumerateFiles` returns a `RemoteChangeStream` of `RemoteChange`: `.reset`, `.upsert(RemoteFile)`, `.removed(remoteId:)`, `.cursor(SyncCursor)`. Every **full** listing (no cursor, or one the provider rejects, such as a Dropbox `reset` or a Graph `410`) starts with `.reset`. After it, any book of that source not upserted before the final `.cursor` is missing from the source. An incremental listing has no `.reset` and reports deletions as `.removed`. Every listing ends with `.cursor`, which the engine saves only after processing everything.
 - `ByteRangeReading` lives in Core (so `EPUBMetadata` can use it without depending on `RemoteSources`): `func length() async throws -> Int64` and `func read(_ range: Range<Int64>) async throws -> Data`.
 - Errors are `RemoteSourceError`: `.cancelled`, `.needsRelink`, `.rateLimited(retryAfter:)`, `.notFound`.
 - `LinkedAccount(label:)` is what Settings shows after linking. `RemoteFolder.root` (id `""`) is the whole drive.
@@ -84,7 +84,7 @@ As implemented (P2.1, `RemoteSources/RemoteSource.swift`):
 - `link()` signs in (`token_access_type=offline`, so there's a refresh token), saves the tokens, and labels the account with `users/get_current_account` (email, else display name). A failed label doesn't fail the link. `unlink()` revokes (`/2/auth/token/revoke`, best effort) and deletes the tokens.
 - Every API call goes through `AuthorizedHTTP` (`RemoteSources/AuthorizedHTTP.swift`): bearer token; on `401` one forced refresh and retry; a second `401`, or a refresh Dropbox rejects, is `needsRelink`; `429` / `503` is `rateLimited` with `Retry-After`. Errors carry the status only, never the body.
 - `listFolders(in:)`: non-recursive `list_folder` (with `/continue`), folders only, sorted by name. A folder's id is its `id:`.
-- `enumerateEPUBs`:
+- `enumerateFiles`:
   - No cursor: `.reset`, then a recursive `list_folder` of the root (`""` for the whole Dropbox), page by page, then the last cursor.
   - With a cursor: `/continue` from it, upserting changed `.epub` files. A `deleted` entry carries only a path, not the `id:` the book is stored under, and a deleted folder is one entry for all its books, so a change list with any deletion is dropped for a full listing (which flags what's gone). A `reset/` error does the same.
   - `version` is `content_hash` (else `rev`).
@@ -104,7 +104,7 @@ As implemented (P2.1, `RemoteSources/RemoteSource.swift`):
 - `link()` signs in and labels the account from `/me` (mail, else user principal name, else display name). `unlink()` only deletes the tokens (no request: Microsoft has no per-token revoke for these apps).
 - API calls use `AuthorizedHTTP`, as for Dropbox. `404` / `410` is `notFound`.
 - `listFolders(in:)`: `children` of the folder (`/me/drive/root/children` at the top), `$top=200`, following `@odata.nextLink`, folders only, sorted.
-- `enumerateEPUBs`: always the baseline breadth-first walk (`.reset`, every `.epub`, then a `walk:<time>` cursor that isn't used), tracking visited ids. It works for every kind of account; `delta` for personal accounts is left for later. `version` is `cTag` (else `eTag`).
+- `enumerateFiles`: always the baseline breadth-first walk (`.reset`, every `.epub`, then a `walk:<time>` cursor that isn't used), tracking visited ids. It works for every kind of account; `delta` for personal accounts is left for later. `version` is `cTag` (else `eTag`).
 - A next-page link is followed only if it's HTTPS on `graph.microsoft.com`, since the bearer token goes with it; anything else is `RemoteHTTPError.untrustedURL`.
 - Reading: the item's `@microsoft.graph.downloadUrl` (HTTPS only), fetched with the token; the file itself, whole or ranged, is fetched **without** it. The ranged reader keeps the address and fetches it again once if it has expired (`401` / `403`).
 
@@ -158,7 +158,7 @@ As implemented (P2.1, `RemoteSources/RemoteSource.swift`):
 ## Sync algorithm (`SyncEngine` actor, provider-agnostic)
 Triggered by **Sync Now** in Settings (and pull-to-refresh in the library; `BGAppRefreshTask` later).
 
-1. For each linked source (sequentially; it's simpler and avoids competing for bandwidth): stream `RemoteChange`s from `enumerateEPUBs(under:since:)`.
+1. For each linked source (sequentially; it's simpler and avoids competing for bandwidth): stream `RemoteChange`s from `enumerateFiles(under:since:)`.
 2. **Diff** against `book` rows for that source:
    - New `remoteId` → insert a row and queue a metadata fetch.
    - Known id with a different `version` → queue a metadata refresh (respect `userEditedFields`). If downloaded, mark it stale and re-download on next open.

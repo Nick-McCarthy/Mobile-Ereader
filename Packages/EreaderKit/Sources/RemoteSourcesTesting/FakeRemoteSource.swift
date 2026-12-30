@@ -10,6 +10,7 @@ public actor FakeRemoteSource: RemoteSource {
     public nonisolated let kind: SourceKind
     /// False makes `byteRangeReader(for:)` return nil, as the iCloud adapter does, so metadata needs a download.
     public nonisolated let supportsRangedReads: Bool
+    private let content: LibraryContent
 
     /// Upserts per page. Each page is fetched separately, so failures can land between pages.
     public private(set) var pageSize = 2
@@ -43,8 +44,10 @@ public actor FakeRemoteSource: RemoteSource {
     public init(
         kind: SourceKind = .dropbox,
         accountLabel: String? = "reader@example.com",
-        supportsRangedReads: Bool = true
+        supportsRangedReads: Bool = true,
+        content: LibraryContent = .books
     ) {
+        self.content = content
         self.kind = kind
         self.supportsRangedReads = supportsRangedReads
         self.accountLabel = accountLabel
@@ -139,7 +142,7 @@ public actor FakeRemoteSource: RemoteSource {
         }
     }
 
-    public nonisolated func enumerateEPUBs(under root: RemoteFolder, since cursor: SyncCursor?) -> RemoteChangeStream {
+    public nonisolated func enumerateFiles(under root: RemoteFolder, since cursor: SyncCursor?) -> RemoteChangeStream {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -199,7 +202,7 @@ public actor FakeRemoteSource: RemoteSource {
             throw RemoteSourceError.rateLimited(retryAfter: rateLimitRetryAfter)
         }
 
-        let listed = items.values.filter { Self.isListed($0.file, under: root) }
+        let listed = items.values.filter { Self.isListed($0.file, under: root, content: content) }
         let inRoot = listed.sorted { $0.file.remoteId < $1.file.remoteId }
 
         var changes: [RemoteChange]
@@ -249,9 +252,9 @@ public actor FakeRemoteSource: RemoteSource {
         return Int(cursor.rawValue.dropFirst(4))
     }
 
-    /// EPUBs under `root` are listed; other files are ignored, as the real adapters do.
-    private static func isListed(_ file: RemoteFile, under root: RemoteFolder) -> Bool {
-        relativePath(file.remoteId, under: root.id) != nil && file.name.lowercased().hasSuffix(".epub")
+    /// Files of the source's kind under `root` are listed; other files are ignored, as the real adapters do.
+    private static func isListed(_ file: RemoteFile, under root: RemoteFolder, content: LibraryContent) -> Bool {
+        relativePath(file.remoteId, under: root.id) != nil && content.matches(fileName: file.name)
     }
 
     /// `path` relative to the folder `root` (an absolute path, or "" for the whole drive), or nil if outside it.
