@@ -15,8 +15,8 @@ struct ComicSchemaTests {
                 sql: "INSERT INTO library_source (id, kind, rootDisplayPath) VALUES ('src', 'dropbox', '/Books')")
             try db.execute(
                 sql: """
-                    INSERT INTO book (id, sourceId, sourceKind, remoteId, title, titleSort, dateAdded, downloadState)
-                    VALUES ('b1', 'src', 'dropbox', 'id:1', 'Kept', 'kept', '2026-01-01', 'notDownloaded')
+                    INSERT INTO book (id, sourceId, sourceKind, remoteId, title, titleSort, authorRaw, dateAdded)
+                    VALUES ('b1', 'src', 'dropbox', 'id:1', 'Kept', 'kept', 'An Author', '2026-01-01')
                     """
             )
             try db.execute(sql: "INSERT INTO reading_position (bookId, locatorJSON) VALUES ('b1', '{}')")
