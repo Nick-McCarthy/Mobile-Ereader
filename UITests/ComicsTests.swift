@@ -108,7 +108,8 @@ final class ComicsTests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "UITest Comics")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 30))
         attachScreenshot(app, named: "Comic Sources")
-        try auditAccessibility(app)
+        // Growing the text pushes the lower rows off screen, so `testComicSourcesRowsGrowWithDynamicType` checks that.
+        try auditAccessibility(app, excluding: .dynamicType)
 
         row.tap()
         let unlink = app.buttons["Unlink…"]
@@ -123,6 +124,46 @@ final class ComicsTests: XCTestCase {
         XCTAssertTrue(element(app, containing: "UITest Books").waitForExistence(timeout: 10), "Books were unlinked")
         app.tabBars.buttons["Comics"].tap()
         XCTAssertTrue(app.staticTexts["No Comics Yet"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testComicSourcesRowsGrowWithDynamicType() throws {
+        let app = launch(
+            tab: "Settings",
+            arguments: [
+                "-UITestMode", "-UITestLinkedComics", "-UIPreferredContentSizeCategoryName",
+                "UICTContentSizeCategoryAccessibilityXXXL",
+            ])
+        let form = app.collectionViews.firstMatch
+        XCTAssertTrue(form.waitForExistence(timeout: 10))
+        let link = form.buttons["Comic Sources"].firstMatch
+        scroll(form, to: link)
+        link.tap()
+        XCTAssertTrue(app.navigationBars["Comic Sources"].waitForExistence(timeout: 10))
+        XCTAssertTrue(element(app, containing: "UITest Comics").waitForExistence(timeout: 30))
+
+        // Each is well under its height here at the default size: about 60, 40, 40, 20, 20, and 20 points.
+        let rows: [(String, CGFloat)] = [
+            ("UITest Comics", 120), ("Dropbox", 50), ("OneDrive", 50), ("Sync Now", 45),
+            ("App Access is Read-Only", 45), ("How to Set Up Your Folder", 45),
+        ]
+        for (label, height) in rows {
+            let row = form.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
+            scroll(form, to: row)
+            XCTAssertGreaterThan(row.frame.height, height, "\(label) didn't grow with Dynamic Type")
+        }
+    }
+
+    /// Scrolls the form, a little at a time, until the element is on screen.
+    @MainActor
+    private func scroll(_ form: XCUIElement, to element: XCUIElement) {
+        var swipes = 0
+        while !(element.exists && element.isHittable), swipes < 12 {
+            form.swipeUp(velocity: .slow)
+            swipes += 1
+        }
+        XCTAssertTrue(element.isHittable, "Not on screen: \(element)")
     }
 
     @MainActor

@@ -20,7 +20,7 @@ Comics/                    ← the linked folder
 - Chapters are in natural order (`localizedStandardCompare`), so "Chapter 2" is before "Chapter 10". So are the pages in a chapter.
 - A page is a JPEG, PNG, GIF, WebP, AVIF, or BMP file (`ComicArchive.mediaTypes`). Hidden files, `__MACOSX`, and everything else are ignored.
 - Only `.cbz` is read. CBR (RAR) would need a new dependency.
-- The app explains the structure in the empty Comics tab and at the top of Settings › Comic Sources (`ComicFolderExample`).
+- The app explains the structure in the empty Comics tab and in Settings › Comic Sources (`ComicFolderExample`).
 
 ## Data
 
@@ -47,7 +47,7 @@ As for books: chapters that aren't downloaded go, downloaded ones stay (detached
 - **Comics tab** (`ComicsView`): grid or list, *Sort* (Recently Viewed, Title, Date Added), search, pull to refresh, and the sync banner. View and sort are kept apart from the library's.
 - **Chapters** (`ComicChaptersView`): a title card (cover, title, chapters, how many read, service), then the chapters with "42% read" or "Read" and the download state. Long-press: *Mark as Read* / *Mark as Unread*, *Download* / *Cancel Download*, *Remove Download*.
 - **Chapter viewer** (`ComicReaderView`): a full-screen cover. The top bar has *Back to Chapters* and the chapter menu; the bottom bar has *Back to Top*. Scrolling hides both, and a tap or reaching the end shows them. The bars are opaque, so their contrast doesn't depend on the page.
-- **Settings › Comic Sources** (`ComicSourcesView`): the folder guide, then the same service rows as Book Sources.
+- **Settings › Comic Sources** (`ComicSourcesView`): the same service rows as Book Sources, with the folder guide above them until a folder is linked, then folded into a row below them (above, it pushed *Sync Now* behind the tab bar).
 - **Settings › Storage** has a *Comics* row; *Delete All App Data* deletes comics too.
 
 ## Reading a chapter

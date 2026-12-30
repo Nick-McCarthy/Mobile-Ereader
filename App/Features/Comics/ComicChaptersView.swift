@@ -24,6 +24,8 @@ struct ComicChaptersView: View {
                 ThemedRows(plain: true) {
                     ComicTitleCard(detail: detail, files: environment?.files)
                         .listRowSeparator(.hidden, edges: .top)
+                        // The full width, rather than from the title beside the cover.
+                        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                     ForEach(detail.chapters) { chapter in
                         let status = chapter.fileStatus(downloadProgress: downloadProgress[chapter.id])
                         Button {
@@ -209,10 +211,11 @@ private struct ComicTitleCard: View {
                 if read > 0 {
                     Text("\(read) read").foregroundStyle(.secondaryText)
                 }
-                Label {
-                    Text(sourceName)
-                } icon: {
+                // Not a `Label`: a list gives its icon a wide column, which clips the name at large text sizes.
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: detail.comic.sourceKind.systemImage)
+                        .accessibilityHidden(true)
+                    Text(sourceName)
                 }
                 .font(.footnote)
                 .foregroundStyle(.secondaryText)
