@@ -8,9 +8,11 @@ import ReadiumShared
 import SwiftUI
 import UIKit
 
-/// The chapter viewer (P7): a chapter's pictures in one long scroll, shown by Readium. The bar at the top has the way
-/// back and the menu of chapters; the one at the bottom has *Back to Top*. Scrolling hides them, and a tap, or reaching
-/// the end, shows them. See docs/COMICS.md#screens.
+/// The chapter viewer (P7): a chapter's pictures in one long scroll, shown by Readium. Small controls float over it,
+/// with no bars behind them: the way back (top left), the menu of chapters (top right), the previous and next chapter
+/// with the open one's number between them (bottom middle), and *Back to Top* (bottom right). Scrolling hides them, and
+/// a tap, or reaching the end, shows them.
+/// See docs/COMICS.md#screens.
 struct ComicReaderView: View {
     let comicId: Comic.ID
     /// The chapter to open first; the menu can move to others.
@@ -24,18 +26,14 @@ struct ComicReaderView: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay(alignment: .top) {
-                if barsVisible {
-                    topBar.transition(.move(edge: .top).combined(with: .opacity))
+            .overlay {
+                if controlsVisible {
+                    controls.transition(.opacity)
                 }
             }
-            .overlay(alignment: .bottom) {
-                if barsVisible, isReading {
-                    bottomBar.transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-            }
-            .statusBarHidden(!barsVisible)
-            .animation(.easeInOut(duration: 0.2), value: barsVisible)
+            // With no bar behind it, the time could be unreadable over a picture.
+            .statusBarHidden(isReading)
+            .animation(.easeInOut(duration: 0.2), value: controlsVisible)
             // As in the book reader: the controls use the system colours, whatever the app's appearance.
             .accessibleTint()
             .foregroundStyle(SwiftUI.Color.primary)
@@ -66,8 +64,8 @@ struct ComicReaderView: View {
     }
 
     /// Shown while the chapter opens or can't be read, so the way back is always there.
-    private var barsVisible: Bool {
-        !isReading || model?.barsVisible == true
+    private var controlsVisible: Bool {
+        !isReading || model?.controlsVisible == true
     }
 
     @ViewBuilder private var content: some View {
@@ -84,78 +82,144 @@ struct ComicReaderView: View {
             }
             .foregroundStyle(.secondaryText)
         case .ready(let navigator):
-            // Under the bars, so showing or hiding them never moves the page.
+            // Under the controls, so showing or hiding them never moves the page.
             ReaderContainerView(navigator: navigator) { [weak model] in model?.dragged() }
                 .id(ObjectIdentifier(navigator))
                 .ignoresSafeArea()
                 .accessibilityIdentifier("comic-content")
-                .accessibilityAction(named: barsVisible ? "Hide Controls" : "Show Controls") {
-                    model?.toggleBars()
+                .accessibilityAction(named: controlsVisible ? "Hide Controls" : "Show Controls") {
+                    model?.toggleControls()
                 }
         case .failed(let title, let message):
             EmptyStateView(title, systemImage: "exclamationmark.triangle", description: "\(message)") {
                 Button("Try Again") { model?.retry() }
             }
-            // Below the bar.
+            // Below the controls.
             .padding(.top, 60)
         }
     }
 
-    private var topBar: some View {
-        HStack(spacing: 4) {
-            Button {
-                Task {
-                    await model?.leaveChapter()
-                    dismiss()
-                }
-            } label: {
-                Image(systemName: "chevron.backward")
-                    .font(.body.weight(.semibold))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel("Back to Chapters")
-            if let model {
-                Menu {
-                    Picker(
-                        "Chapter",
-                        selection: Binding(get: { model.chapter.id }, set: { model.open(chapterId: $0) })
-                    ) {
-                        ForEach(model.chapters) { Text(verbatim: $0.title).tag($0.id) }
+    private var controls: some View {
+        VStack {
+            HStack {
+                Button {
+                    Task {
+                        await model?.leaveChapter()
+                        dismiss()
                     }
                 } label: {
-                    HStack(spacing: 6) {
-                        Text(verbatim: model.chapter.title)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Image(systemName: "chevron.down").font(.footnote.weight(.semibold))
-                    }
-                    .font(.headline)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+                    FloatingControlLabel(systemImage: "chevron.backward", shape: Circle())
                 }
-                .accessibilityLabel("Chapter")
-                .accessibilityValue(model.chapter.title)
-                .accessibilityIdentifier("chapter-menu")
+                .accessibilityLabel("Back to Chapters")
+                Spacer()
+                if let model { chapterMenu(model) }
             }
-            Spacer(minLength: 0)
+            .dynamicTypeSize(...Self.largestButtons)
+            Spacer()
+            HStack(spacing: 0) {
+                // As wide as Back to Top, so the arrows are in the middle of the screen.
+                backToTopLabel.hidden()
+                Spacer(minLength: 4)
+                // Also while a chapter downloads, or can't be read, so the reader can go on to another.
+                if let model, model.chapters.count > 1 { chapterStepper(model) }
+                Spacer(minLength: 4)
+                if isReading {
+                    Button {
+                        model?.backToTop()
+                    } label: {
+                        backToTopLabel
+                    }
+                    .accessibilityLabel("Back to Top")
+                } else {
+                    backToTopLabel.hidden()
+                }
+            }
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 12)
         .padding(.vertical, 4)
-        // Opaque: see-through, the text's contrast would depend on the picture behind it.
-        .background(SwiftUI.Color(uiColor: .systemBackground))
     }
 
-    private var bottomBar: some View {
-        Button {
-            model?.backToTop()
-        } label: {
-            Label("Back to Top", systemImage: "arrow.up.to.line")
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .contentShape(Rectangle())
+    /// The buttons grow with the text size, but not so far that they cover the page.
+    private static let largestButtons = DynamicTypeSize.accessibility1
+
+    private var backToTopLabel: some View {
+        FloatingControlLabel(systemImage: "arrow.up.to.line", shape: Circle())
+            .dynamicTypeSize(...Self.largestButtons)
+    }
+
+    /// The arrows to the chapters before and after, with the open one's number between them.
+    private func chapterStepper(_ model: ComicReaderModel) -> some View {
+        HStack(spacing: 4) {
+            stepButton("Previous Chapter", systemImage: "arrow.backward", to: model.previousChapter)
+            Text(verbatim: ComicPath.chapterNumber(in: model.chapter.title) ?? model.chapter.title)
+                .font(.callout.weight(.semibold))
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(SwiftUI.Color(uiColor: .systemBackground), in: Capsule())
+                .overlay { Capsule().strokeBorder(SwiftUI.Color(uiColor: .separator)) }
+                .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+                .accessibilityLabel(model.chapter.title)
+                .accessibilityIdentifier("chapter-number")
+            stepButton("Next Chapter", systemImage: "arrow.forward", to: model.nextChapter)
         }
-        .padding(.vertical, 4)
-        .background(SwiftUI.Color(uiColor: .systemBackground))
+    }
+
+    /// At the first or last chapter the arrow is left out, and its space kept so the others don't move.
+    @ViewBuilder private func stepButton(
+        _ label: LocalizedStringKey,
+        systemImage: String,
+        to chapter: ComicChapter?
+    ) -> some View {
+        let icon = FloatingControlLabel(systemImage: systemImage, shape: Circle())
+            .dynamicTypeSize(...Self.largestButtons)
+        if let chapter {
+            Button {
+                model?.open(chapterId: chapter.id)
+            } label: {
+                icon
+            }
+            .accessibilityLabel(label)
+            .accessibilityValue(chapter.title)
+        } else {
+            icon.hidden()
+        }
+    }
+
+    private func chapterMenu(_ model: ComicReaderModel) -> some View {
+        Menu {
+            Picker(
+                "Chapter",
+                selection: Binding(get: { model.chapter.id }, set: { model.open(chapterId: $0) })
+            ) {
+                ForEach(model.chapters) { Text(verbatim: $0.title).tag($0.id) }
+            }
+        } label: {
+            FloatingControlLabel(systemImage: "list.bullet", shape: RoundedRectangle(cornerRadius: 8))
+        }
+        .accessibilityLabel("Chapter")
+        .accessibilityValue(model.chapter.title)
+        .accessibilityIdentifier("chapter-menu")
+    }
+}
+
+/// A small button over the page: an icon on its own opaque shape, so its contrast doesn't depend on the picture behind
+/// it. The outline and shadow set it apart from a page of the same colour. The area to tap is larger than the shape.
+private struct FloatingControlLabel<S: InsettableShape>: View {
+    let systemImage: String
+    let shape: S
+    @ScaledMetric(relativeTo: .callout) private var size: CGFloat = 36
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(SwiftUI.Color.primary)
+            .frame(width: size, height: size)
+            .background(SwiftUI.Color(uiColor: .systemBackground), in: shape)
+            .overlay { shape.strokeBorder(SwiftUI.Color(uiColor: .separator)) }
+            .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
     }
 }
 
@@ -173,7 +237,7 @@ final class ComicReaderModel {
     private(set) var chapter: ComicChapter
     /// Every chapter of the comic, for the menu.
     private(set) var chapters: [ComicChapter]
-    private(set) var barsVisible = true
+    private(set) var controlsVisible = true
     /// While the chapter downloads.
     private(set) var downloadProgress: Double?
 
@@ -185,7 +249,7 @@ final class ComicReaderModel {
     private var current: (chapterId: ComicChapter.ID, delegate: ReaderNavigatorDelegate)?
     private var opening: Task<Void, Never>?
     private var observations: [Task<Void, Never>] = []
-    /// The reader has scrolled since the last tap or *Back to Top*, so the bars follow the scrolling. Readium also
+    /// The reader has scrolled since the last tap or *Back to Top*, so the controls follow the scrolling. Readium also
     /// reports a place again on its own, which mustn't hide them.
     private var isScrolling = false
     /// The reader has scrolled this chapter at all. The end showing as it opens doesn't mean it was read.
@@ -238,6 +302,16 @@ final class ComicReaderModel {
 
     // MARK: Moving between chapters
 
+    var previousChapter: ComicChapter? { neighbour(-1) }
+    var nextChapter: ComicChapter? { neighbour(1) }
+
+    /// The chapter `offset` places along in reading order, or nil past either end.
+    private func neighbour(_ offset: Int) -> ComicChapter? {
+        guard let index = chapters.firstIndex(where: { $0.id == chapter.id }) else { return nil }
+        return chapters.indices.contains(index + offset) ? chapters[index + offset] : nil
+    }
+
+    /// Opens another chapter, downloading it first if it isn't on the device.
     func open(chapterId: ComicChapter.ID) {
         guard chapterId != chapter.id, let next = chapters.first(where: { $0.id == chapterId }) else { return }
         load(next)
@@ -254,7 +328,7 @@ final class ComicReaderModel {
         detachNavigator()
         state = .loading
         downloadProgress = nil
-        barsVisible = true
+        controlsVisible = true
         opening = Task {
             await previous?.value
             await leaveChapter()
@@ -295,7 +369,7 @@ final class ComicReaderModel {
             let saver = ReadingPositionSaver(bookId: ready.id, positions: ChapterPositions(comics: comics))
             let delegate = ReaderNavigatorDelegate(saver: saver, progression: ready.progression)
             delegate.contentBlocker = contentBlocker
-            delegate.onTap = { [weak self] in self?.toggleBars() }
+            delegate.onTap = { [weak self] in self?.toggleControls() }
             delegate.onLocationChange = { [weak self] _, visible in self?.placeChanged(visible: visible) }
             isScrolling = false
             hasScrolled = false
@@ -347,11 +421,11 @@ final class ComicReaderModel {
         state = .ready(navigator)
     }
 
-    // MARK: The bars
+    // MARK: The controls
 
-    func toggleBars() {
+    func toggleControls() {
         isScrolling = false
-        barsVisible.toggle()
+        controlsVisible.toggle()
     }
 
     /// The reader started dragging the page.
@@ -366,7 +440,7 @@ final class ComicReaderModel {
         firstPlaceReported = true
         isAtEnd = (visible?.upperBound ?? 0) >= 0.995
         if isAtEnd, hasScrolled { markRead() }
-        if isScrolling { barsVisible = isAtEnd }
+        if isScrolling { controlsVisible = isAtEnd }
     }
 
     private func markRead() {
