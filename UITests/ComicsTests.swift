@@ -51,7 +51,7 @@ final class ComicsTests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         first.tap()
 
-        // The first page shows, with the bars.
+        // The first page shows, with the controls.
         let page = app.webViews.images["Page 1 of 4"]
         XCTAssertTrue(page.waitForExistence(timeout: 45), "The chapter's pictures didn't appear")
         let menu = app.buttons["chapter-menu"]
@@ -60,12 +60,25 @@ final class ComicsTests: XCTestCase {
         XCTAssertEqual(menu.value as? String, "Chapter 1")
         XCTAssertTrue(backToTop.exists)
         XCTAssertGreaterThan(page.frame.width, app.windows.firstMatch.frame.width - 2, "Pages fill the width")
+        // Small buttons in the corners, with no bar behind them.
+        let back = app.buttons["Back to Chapters"]
+        let window = app.windows.firstMatch.frame
+        for control in [back, menu, backToTop] {
+            XCTAssertLessThan(control.frame.width, 60, "\(control) isn't small")
+            XCTAssertLessThan(control.frame.height, 60, "\(control) isn't small")
+        }
+        XCTAssertLessThan(back.frame.maxX, window.width / 4, "Back isn't on the left")
+        XCTAssertLessThan(back.frame.maxY, window.height / 4, "Back isn't at the top")
+        XCTAssertGreaterThan(menu.frame.minX, window.width * 3 / 4, "The chapter menu isn't on the right")
+        XCTAssertLessThan(menu.frame.maxY, window.height / 4, "The chapter menu isn't at the top")
+        XCTAssertGreaterThan(backToTop.frame.minX, window.width * 3 / 4, "Back to Top isn't on the right")
+        XCTAssertGreaterThan(backToTop.frame.minY, window.height * 3 / 4, "Back to Top isn't at the bottom")
         attachScreenshot(app, named: "Comic chapter viewer")
         try auditAccessibility(app)
 
-        // Scrolling hides the bars; the end of the chapter shows them again.
+        // Scrolling hides the controls; the end of the chapter shows them again.
         app.swipeUp()
-        XCTAssertTrue(backToTop.waitForNonExistence(timeout: 10), "Scrolling didn't hide the bars")
+        XCTAssertTrue(backToTop.waitForNonExistence(timeout: 10), "Scrolling didn't hide the controls")
         let last = app.webViews.images["Page 4 of 4"]
         var swipes = 0
         while !backToTop.exists, swipes < 15 {
@@ -90,7 +103,7 @@ final class ComicsTests: XCTestCase {
         wait(for: [moved], timeout: 10)
         XCTAssertTrue(app.webViews.images["Page 1 of 4"].waitForExistence(timeout: 45))
 
-        app.buttons["Back to Chapters"].tap()
+        back.tap()
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         let read = expectation(for: NSPredicate(format: "value == %@", "Downloaded, Read"), evaluatedWith: first)
         wait(for: [read], timeout: 10)

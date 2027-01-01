@@ -46,7 +46,7 @@ As for books: chapters that aren't downloaded go, downloaded ones stay (detached
 
 - **Comics tab** (`ComicsView`): grid or list, *Sort* (Recently Viewed, Title, Date Added), search, pull to refresh, and the sync banner. View and sort are kept apart from the library's.
 - **Chapters** (`ComicChaptersView`): a title card (cover, title, chapters, how many read, service), then the chapters with "42% read" or "Read" and the download state. Long-press: *Mark as Read* / *Mark as Unread*, *Download* / *Cancel Download*, *Remove Download*.
-- **Chapter viewer** (`ComicReaderView`): a full-screen cover. The top bar has *Back to Chapters* and the chapter menu; the bottom bar has *Back to Top*. Scrolling hides both, and a tap or reaching the end shows them. The bars are opaque, so their contrast doesn't depend on the page.
+- **Chapter viewer** (`ComicReaderView`): a full-screen cover. Three small buttons float over the page, with no bars behind them (P7.2, the owner's request, so the page isn't covered): a round *Back to Chapters* at the top left, a square chapter menu at the top right (the open chapter is ticked in it), and a round *Back to Top* at the bottom right. Scrolling hides them, and a tap or reaching the end shows them. Each has its own opaque background, so its contrast doesn't depend on the page, and is 36 pt with a 44 pt area to tap. The status bar is hidden while a chapter shows.
 - **Settings › Comic Sources** (`ComicSourcesView`): the same service rows as Book Sources, with the folder guide above them until a folder is linked, then folded into a row below them (above, it pushed *Sync Now* behind the tab bar).
 - **Settings › Storage** has a *Comics* row; *Delete All App Data* deletes comics too.
 
