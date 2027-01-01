@@ -32,9 +32,11 @@ public struct PendingLink: Identifiable, Sendable {
     public var id: LibrarySource.ID { sourceId }
 }
 
-/// The linked book sources and their adapters, for Settings and sync (action plan P2.8, P2.5, P2.6).
+/// The linked sources of books, or of comics (`content`), and their adapters, for Settings and sync (action plan P2.8,
+/// P2.5, P2.6). Each content has its own folders and its own sign-ins, so one can be unlinked without the other.
 public struct BookSources: Sendable {
     let sources: any LibrarySourceRepository
+    let content: LibraryContent
     let apps: OAuthApps
     let tokenStores: [SourceKind: any TokenStore]
     let http: any HTTPClient
@@ -43,12 +45,14 @@ public struct BookSources: Sendable {
 
     public init(
         sources: any LibrarySourceRepository,
+        content: LibraryContent = .books,
         apps: OAuthApps = .none,
         tokenStores: [SourceKind: any TokenStore] = [:],
         http: any HTTPClient = URLSession.ephemeralClient,
         authenticator: (any WebAuthenticator)? = nil
     ) {
         self.sources = sources
+        self.content = content
         self.apps = apps
         self.tokenStores = tokenStores
         self.http = http
@@ -81,7 +85,7 @@ public struct BookSources: Sendable {
     /// The adapter that reads `source`, or nil if this build can't read that service.
     public func remote(for source: LibrarySource) -> (any RemoteSource)? {
         switch source.kind {
-        case .iCloud: FilesRemoteSource(bookmark: source.rootBookmark)
+        case .iCloud: FilesRemoteSource(bookmark: source.rootBookmark, content: content)
         case .dropbox, .oneDrive: signInRemote(kind: source.kind, sourceId: source.id)
         case .local: nil
         }
@@ -98,7 +102,8 @@ public struct BookSources: Sendable {
                 sourceId: sourceId,
                 store: store,
                 http: http,
-                authenticator: authenticator
+                authenticator: authenticator,
+                content: content
             )
         case .oneDrive:
             guard let clientId = apps.microsoftClientId else { return nil }
@@ -108,7 +113,8 @@ public struct BookSources: Sendable {
                 sourceId: sourceId,
                 store: store,
                 http: http,
-                authenticator: authenticator
+                authenticator: authenticator,
+                content: content
             )
         case .iCloud, .local:
             return nil

@@ -25,7 +25,7 @@ struct FakeRemoteSourceTests {
     func fullListing() async throws {
         let source = await makeSource()
         let root = RemoteFolder(id: "/Books", name: "Books", displayPath: "/Books")
-        let changes = try await collect(source.enumerateEPUBs(under: root, since: nil))
+        let changes = try await collect(source.enumerateFiles(under: root, since: nil))
 
         #expect(changes.first == .reset)
         let upserted = changes.compactMap { change -> String? in
@@ -42,7 +42,7 @@ struct FakeRemoteSourceTests {
     @Test("A saved cursor yields only changes since then, including removals")
     func incremental() async throws {
         let source = await makeSource()
-        let first = try await collect(source.enumerateEPUBs(under: .root, since: nil))
+        let first = try await collect(source.enumerateFiles(under: .root, since: nil))
         guard case .cursor(let cursor) = first.last else {
             Issue.record("missing cursor")
             return
@@ -50,7 +50,7 @@ struct FakeRemoteSourceTests {
 
         let changed = await source.putFile("/Books/Fiction/Earthsea.epub", data: Data("v2".utf8))
         await source.removeFile("/Other/Outside.epub")
-        let second = try await collect(source.enumerateEPUBs(under: .root, since: cursor))
+        let second = try await collect(source.enumerateFiles(under: .root, since: cursor))
 
         #expect(!second.contains(.reset))
         #expect(Array(second.dropLast()) == [.upsert(changed), .removed(remoteId: "/Other/Outside.epub")])
@@ -59,13 +59,13 @@ struct FakeRemoteSourceTests {
     @Test("An invalidated cursor falls back to a full listing")
     func invalidCursor() async throws {
         let source = await makeSource()
-        let first = try await collect(source.enumerateEPUBs(under: .root, since: nil))
+        let first = try await collect(source.enumerateFiles(under: .root, since: nil))
         guard case .cursor(let cursor) = first.last else {
             Issue.record("missing cursor")
             return
         }
         await source.invalidateCursors()
-        let second = try await collect(source.enumerateEPUBs(under: .root, since: cursor))
+        let second = try await collect(source.enumerateFiles(under: .root, since: cursor))
         #expect(second.first == .reset)
         #expect(second.filter { if case .upsert = $0 { true } else { false } }.count == 3)
     }
@@ -76,14 +76,14 @@ struct FakeRemoteSourceTests {
 
         await source.rateLimitNext(1, retryAfter: 2)
         await #expect(throws: RemoteSourceError.rateLimited(retryAfter: 2)) {
-            _ = try await collect(source.enumerateEPUBs(under: .root, since: nil))
+            _ = try await collect(source.enumerateFiles(under: .root, since: nil))
         }
-        #expect(try await collect(source.enumerateEPUBs(under: .root, since: nil)).count > 0)
+        #expect(try await collect(source.enumerateFiles(under: .root, since: nil)).count > 0)
 
         await source.setPageSize(1)
         await source.failEnumeration(afterPages: 1)
         await #expect(throws: RemoteSourceError.notFound) {
-            _ = try await collect(source.enumerateEPUBs(under: .root, since: nil))
+            _ = try await collect(source.enumerateFiles(under: .root, since: nil))
         }
 
         await source.expireAuth()

@@ -43,7 +43,7 @@ struct FilesRemoteSourceTests {
         tree.remove()
 
         await #expect(throws: RemoteSourceError.needsRelink) {
-            _ = try await collect(source.enumerateEPUBs(under: .root, since: nil))
+            _ = try await collect(source.enumerateFiles(under: .root, since: nil))
         }
     }
 
@@ -51,7 +51,7 @@ struct FilesRemoteSourceTests {
     func noBookmarkNeedsRelink() async {
         let source = FilesRemoteSource(bookmark: nil)
         await #expect(throws: RemoteSourceError.needsRelink) {
-            _ = try await collect(source.enumerateEPUBs(under: .root, since: nil))
+            _ = try await collect(source.enumerateFiles(under: .root, since: nil))
         }
     }
 
@@ -63,7 +63,7 @@ struct FilesRemoteSourceTests {
         defer { tree.remove() }
         let source = try await tree.linkedSource()
 
-        let changes = try await collect(source.enumerateEPUBs(under: .root, since: nil))
+        let changes = try await collect(source.enumerateFiles(under: .root, since: nil))
         #expect(changes.first == .reset)
         guard case .cursor = changes.last else {
             Issue.record("the listing must end with a cursor")
@@ -95,7 +95,7 @@ struct FilesRemoteSourceTests {
         let source = try await tree.linkedSource()
         let fiction = RemoteFolder(id: "Fiction", name: "Fiction", displayPath: "/Fiction")
 
-        let changes = try await collect(source.enumerateEPUBs(under: fiction, since: SyncCursor("files:1")))
+        let changes = try await collect(source.enumerateFiles(under: fiction, since: SyncCursor("files:1")))
         #expect(changes.first == .reset, "every listing is a full one")
         let ids = changes.compactMap { change -> String? in
             if case .upsert(let file) = change { return file.remoteId }
@@ -111,7 +111,7 @@ struct FilesRemoteSourceTests {
         try tree.write("Fiction/c.epub", "book")
         let source = try await tree.linkedSource()
 
-        let changes = try await collect(source.enumerateEPUBs(under: .root, since: nil))
+        let changes = try await collect(source.enumerateFiles(under: .root, since: nil))
         let matches = changes.compactMap { change -> RemoteFile? in
             if case .upsert(let file) = change, file.remoteId == "Fiction/c.epub" { return file }
             return nil
@@ -131,7 +131,7 @@ struct FilesRemoteSourceTests {
         _ = try await tree.file("a.epub", from: source)
 
         try FileManager.default.removeItem(at: tree.url("a.epub"))
-        let changes = try await collect(source.enumerateEPUBs(under: .root, since: SyncCursor("files:1")))
+        let changes = try await collect(source.enumerateFiles(under: .root, since: SyncCursor("files:1")))
         #expect(changes.first == .reset, "reset lets the sync engine drop books the listing no longer has")
         let ids = changes.compactMap { change -> String? in
             if case .upsert(let file) = change { return file.remoteId }
@@ -152,7 +152,7 @@ struct FilesRemoteSourceTests {
         let task = Task { () -> Int in
             var visited = 0
             do {
-                try FilesListing.epubs(under: root, root: root) { _ in
+                try FilesListing.files(under: root, root: root) { _ in
                     visited += 1
                     withUnsafeCurrentTask { $0?.cancel() }
                 }
@@ -174,7 +174,7 @@ struct FilesRemoteSourceTests {
         let source = try await tree.linkedSource()
 
         var upserts = 0
-        for try await change in source.enumerateEPUBs(under: .root, since: nil) {
+        for try await change in source.enumerateFiles(under: .root, since: nil) {
             if case .upsert = change { upserts += 1 }
             if upserts == 3 { break }
         }
@@ -270,7 +270,7 @@ struct FilesRemoteSourceTests {
         ] as [(String, String?)]
     )
     func epubNames(name: String, expected: String?) {
-        #expect(FilesListing.epubName(forFileNamed: name) == expected)
+        #expect(FilesListing.listedName(forFileNamed: name) == expected)
     }
 }
 
@@ -318,7 +318,7 @@ private struct TempTree {
     }
 
     func file(_ remoteId: String, from source: FilesRemoteSource) async throws -> RemoteFile {
-        let changes = try await collect(source.enumerateEPUBs(under: .root, since: nil))
+        let changes = try await collect(source.enumerateFiles(under: .root, since: nil))
         for case .upsert(let file) in changes where file.remoteId == remoteId {
             return file
         }

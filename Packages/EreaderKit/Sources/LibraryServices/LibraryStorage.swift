@@ -100,15 +100,18 @@ public struct LibraryStorage: Sendable {
 }
 
 /// *Delete All App Data* (P4.4, App Store guideline 5.1.1(v)): returns the app to a fresh install's state.
-/// Stops downloads, deletes every database row (books, bookmarks, collections, series, and linked sources),
-/// deletes the sources' tokens from the Keychain, and deletes every book file and cover. Files in the linked
-/// services aren't touched. The app clears its own settings (UserDefaults) afterwards.
+/// Stops downloads, deletes every database row (books, bookmarks, collections, series, comics, and linked
+/// sources), deletes the sources' tokens from the Keychain, and deletes every book, comic, and cover file. Files in the
+/// linked services aren't touched. The app clears its own settings (UserDefaults) afterwards.
 public struct AppDataEraser: Sendable {
     let database: AppDatabase
     let files: BookFileStore
     let downloads: DownloadManager
     /// Stopped first, so a sync can't save books, series, or covers after the erase (audit F2-C1).
     let syncEngine: SyncEngine?
+    /// The comics' downloads and sync, stopped first for the same reason.
+    let comicDownloads: ComicDownloadManager?
+    let comicSyncEngine: ComicSyncEngine?
     /// Deletes every token whose source is gone, which after the erase is all of them. Nil in UI tests.
     let tokenCleanup: OrphanedTokenCleanup?
 
@@ -117,18 +120,24 @@ public struct AppDataEraser: Sendable {
         files: BookFileStore,
         downloads: DownloadManager,
         syncEngine: SyncEngine?,
+        comicDownloads: ComicDownloadManager? = nil,
+        comicSyncEngine: ComicSyncEngine? = nil,
         tokenCleanup: OrphanedTokenCleanup?
     ) {
         self.database = database
         self.files = files
         self.downloads = downloads
         self.syncEngine = syncEngine
+        self.comicDownloads = comicDownloads
+        self.comicSyncEngine = comicSyncEngine
         self.tokenCleanup = tokenCleanup
     }
 
     public func eraseAll() async throws {
         await syncEngine?.cancelAndWait()
+        await comicSyncEngine?.cancelAndWait()
         await downloads.cancelAllAndWait()
+        await comicDownloads?.cancelAllAndWait()
         // The database first: if a later step fails, nothing points at missing files, and the launch-time token
         // cleanup removes any token left behind.
         try await database.eraseAllData()

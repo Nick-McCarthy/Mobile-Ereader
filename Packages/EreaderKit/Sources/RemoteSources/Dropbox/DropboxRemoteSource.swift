@@ -13,6 +13,7 @@ import Foundation
 /// Every request is a read: the only POST bodies are list arguments, and unlinking only revokes the token.
 public struct DropboxRemoteSource: RemoteSource {
     public let kind = SourceKind.dropbox
+    let content: LibraryContent
     let sourceId: String
     let client: OAuthClient
     let tokens: TokenProvider
@@ -43,10 +44,12 @@ public struct DropboxRemoteSource: RemoteSource {
         sourceId: String,
         store: any TokenStore,
         http: any HTTPClient = URLSession.ephemeralClient,
-        authenticator: (any WebAuthenticator)? = nil
+        authenticator: (any WebAuthenticator)? = nil,
+        content: LibraryContent = .books
     ) {
         let client = OAuthClient(configuration: Self.oauthConfiguration(appKey: appKey), http: http)
         let tokens = TokenProvider(client: client, store: store, sourceId: sourceId)
+        self.content = content
         self.sourceId = sourceId
         self.client = client
         self.tokens = tokens
@@ -93,7 +96,7 @@ public struct DropboxRemoteSource: RemoteSource {
         return folders.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    public func enumerateEPUBs(under root: RemoteFolder, since cursor: SyncCursor?) -> RemoteChangeStream {
+    public func enumerateFiles(under root: RemoteFolder, since cursor: SyncCursor?) -> RemoteChangeStream {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -120,7 +123,7 @@ public struct DropboxRemoteSource: RemoteSource {
         )
         while true {
             for entry in page.entries {
-                if let file = entry.epubFile { yield(.upsert(file)) }
+                if let file = entry.file(for: content) { yield(.upsert(file)) }
             }
             guard page.hasMore else { break }
             try Task.checkCancellation()
@@ -143,7 +146,7 @@ public struct DropboxRemoteSource: RemoteSource {
             }
             for entry in page.entries {
                 if entry.tag == "deleted" { return nil }
-                if let file = entry.epubFile { changes.append(.upsert(file)) }
+                if let file = entry.file(for: content) { changes.append(.upsert(file)) }
             }
             next = page.cursor
             guard page.hasMore else { break }
@@ -300,9 +303,9 @@ struct DropboxEntry: Decodable {
     var rev: String?
     var serverModified: String?
 
-    /// The entry as a book, if it's an EPUB file.
-    var epubFile: RemoteFile? {
-        guard tag == "file", let id, name.lowercased().hasSuffix(".epub") else { return nil }
+    /// The entry as a book or comic chapter, if it's a file of that kind.
+    func file(for content: LibraryContent) -> RemoteFile? {
+        guard tag == "file", let id, content.matches(fileName: name) else { return nil }
         return RemoteFile(
             remoteId: id,
             displayPath: pathDisplay ?? "/\(name)",

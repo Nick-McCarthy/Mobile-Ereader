@@ -76,7 +76,7 @@ extension XCTestCase {
     /// The top of the first book cell, collection header, or manage row on screen, if any.
     @MainActor
     private static func firstRowY(_ app: XCUIApplication) -> CGFloat? {
-        let ids = ["library-book", "collection-header", "manage-row", "licence-row"]
+        let ids = ["library-book", "collection-header", "manage-row", "licence-row", "comic", "chapter"]
         let first = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ids)).firstMatch
         return first.exists ? first.frame.minY : nil
     }
@@ -110,7 +110,8 @@ extension XCTestCase {
     /// `SettingsStorageAboutTests.testLowestRowsGrowWithDynamicType`, which opens it at an accessibility text size;
     /// add a row here only with a check there (A2.4).
     static let rowsCheckedAtLargeType: Set<String> = [
-        "Appearance", "Storage", "About & Privacy", "Privacy Policy", "Delete All App Data…", "reader-contrast",
+        "Comic Sources", "Appearance", "Storage", "About & Privacy", "Privacy Policy", "Delete All App Data…",
+        "reader-contrast",
     ]
 
     @MainActor
@@ -132,7 +133,10 @@ extension XCTestCase {
         lowerCells: [CGRect]
     ) -> Bool {
         guard issue.auditType == .dynamicType, let element = issue.element else { return false }
-        let rowIds = ["library-book", "collection-header", "see-all", "shelf-empty", "manage-row", "licence-row"]
+        let rowIds = [
+            "library-book", "collection-header", "see-all", "shelf-empty", "manage-row", "licence-row", "comic",
+            "chapter",
+        ]
         let letterBar = element.identifier.hasPrefix("library-letter-") && element.identifier != "library-letter-index"
         let isRow = rowIds.contains(element.identifier) || letterBar
         if let firstRow, isRow, element.frame.minY > firstRow + 1 { return true }

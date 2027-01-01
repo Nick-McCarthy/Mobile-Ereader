@@ -22,31 +22,9 @@ public enum EPUBMetadataReader {
         limits: EPUBLimits = .standard,
         fallbackDownload: (URL) async throws -> Void
     ) async throws -> EPUBMetadata {
-        let source = RemoteZipReader(reader: reader)
-        do {
-            let archive = try await EPUBArchive(remote: source, limits: limits)
-            let metadata = try await read(archive, limits: limits)
-            // A failed read can also hide inside a skipped cover, so success counts only if none failed.
-            if await source.cache.readerError == nil { return metadata }
-        } catch EPUBMetadataError.unreadableArchive {
-            // Unreadable remotely: a reader error is rethrown below, otherwise the full file is tried.
-        } catch is ByteRangeError {
-            // Ranged reads don't work for this file: fall back below.
+        try await RemoteArchive.read(reader, limits: limits, fallbackDownload: fallbackDownload) { archive in
+            try await read(archive, limits: limits)
         }
-        if let readerError = await source.cache.readerError, !(readerError is ByteRangeError) {
-            throw readerError
-        }
-
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "metadata-\(UUID().uuidString)",
-            isDirectory: true
-        )
-        // The book's copy inherits the directory's protection class.
-        try FileProtection.createDirectory(at: directory)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let file = directory.appendingPathComponent("book.epub")
-        try await fallbackDownload(file)
-        return try await read(fileAt: file, limits: limits)
     }
 
     static func read(_ archive: EPUBArchive, limits: EPUBLimits) async throws -> EPUBMetadata {

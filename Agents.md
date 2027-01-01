@@ -3,7 +3,7 @@
 Entry point for AI coding agents working in this repository. Read this first, then open only the helper files relevant to your task.
 
 ## Project in one paragraph
-A native **iPhone e-reader** (Swift + SwiftUI, iOS 17+) that stores EPUB files on the device and links to the user's choice of **iCloud Drive, Dropbox, and/or OneDrive**: the user picks a folder in each linked service, the app recursively finds every `.epub`, extracts title / author / publication date / cover into a local SQLite database, and downloads books on demand. It has a Library (grid / list / collections views, sort, search, long-press edit menu), Collections, Settings (book sources & sync, author-name format, collections, series), and a Readium-based reader with tap-to-show tools, an "Aa" font/layout drawer, bookmarks, chapter navigation, and a draggable progress bar. It must satisfy Apple's security and App Store requirements.
+A native **iPhone e-reader** (Swift + SwiftUI, iOS 17+) that stores EPUB files on the device and links to the user's choice of **iCloud Drive, Dropbox, and/or OneDrive**: the user picks a folder in each linked service, the app recursively finds every `.epub`, extracts title / author / publication date / cover into a local SQLite database, and downloads books on demand. It has a Library (grid / list / collections views, sort, search, long-press edit menu), Collections, Settings (book sources & sync, author-name format, collections, series), and a Readium-based reader with tap-to-show tools, an "Aa" font/layout drawer, bookmarks, chapter navigation, and a draggable progress bar. A Comics tab reads CBZ chapters from separately linked folders. It must satisfy Apple's security and App Store requirements.
 
 Original requirements: [`Concept.md`](Concept.md) — the source of truth if anything below conflicts, **except** for decisions recorded here:
 
@@ -22,6 +22,7 @@ Original requirements: [`Concept.md`](Concept.md) — the source of truth if any
 | [`docs/EPUB_METADATA.md`](docs/EPUB_METADATA.md) | Parsing EPUBs, covers, placeholders, remote range-reading, author-name normalisation. |
 | [`docs/UI_SPEC.md`](docs/UI_SPEC.md) | Building the Library, Collections, or Settings screens. |
 | [`docs/READER.md`](docs/READER.md) | Building the reader: Readium integration, gestures, Aa drawer, bookmarks, TOC, progress bar. |
+| [`docs/COMICS.md`](docs/COMICS.md) | Working on comics: the folder structure, their own sources and sync, the chapters page, the chapter viewer. |
 | [`docs/SECURITY_AND_APP_STORE.md`](docs/SECURITY_AND_APP_STORE.md) | Anything involving network, storage, credentials, untrusted input, privacy manifest, or release. |
 | [`docs/APP_STORE_LISTING.md`](docs/APP_STORE_LISTING.md) | Preparing the App Store Connect listing: app information, the App Privacy answers, notes for App Review, description, and screenshots. |
 | [`docs/CI_AND_BUILD.md`](docs/CI_AND_BUILD.md) | Touching `project.yml`, GitHub Actions workflows, signing, or release; or wondering how to verify your change. |

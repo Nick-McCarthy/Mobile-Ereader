@@ -28,10 +28,14 @@ struct AppEnvironment: Sendable {
     let editor: BookEditor
     /// Settings › Storage: sizes and *Remove All Downloads* (P4.4).
     let storage: LibraryStorage
+    /// Everything for the Comics tab, apart from the books' (P7, docs/COMICS.md).
+    let comics: ComicServices
     /// *Delete All App Data* (P4.4).
     let eraser: AppDataEraser
     /// UI tests only (`-UITestLinkedFolder`): an empty folder to link as the iCloud source at launch.
     let uiTestLinkedFolder: URL?
+    /// UI tests only (`-UITestLinkedComics`): a folder of generated comics to link and sync at launch.
+    let uiTestComicsFolder: URL?
     /// UI tests only (`-UITestImportFolder <path>`): EPUBs to import at launch, for the App Store screenshots.
     let uiTestImportFolder: URL?
     /// UI tests only: the downloaded seed book's file. A small EPUB; text with `-UITestCorruptBook`; a book that
@@ -46,6 +50,7 @@ struct AppEnvironment: Sendable {
         usesKeychain: Bool = true,
         uiTestSeedBooks: [Book] = [],
         uiTestLinkedFolder: URL? = nil,
+        uiTestComicsFolder: URL? = nil,
         uiTestImportFolder: URL? = nil,
         uiTestBookFile: Data? = nil,
         oauthApps: OAuthApps = .none,
@@ -55,8 +60,9 @@ struct AppEnvironment: Sendable {
         self.files = files
         self.importer = LocalBookImporter(books: repositories.books, series: repositories.series, files: files)
         let sources = repositories.sources
+        let comicSources = repositories.comicSources
         let stores = usesKeychain ? OrphanedTokenCleanup.keychainStores() : nil
-        self.tokenCleanup = stores.map { OrphanedTokenCleanup(sources: sources, stores: $0) }
+        self.tokenCleanup = stores.map { OrphanedTokenCleanup(sources: [sources, comicSources], stores: $0) }
         self.uiTestSeedBooks = uiTestSeedBooks
         self.detachedBookCheck = DetachedBookCheck(books: repositories.books, files: files)
         let bookSources = BookSources(
@@ -84,14 +90,28 @@ struct AppEnvironment: Sendable {
         )
         self.editor = BookEditor(books: repositories.books, files: files)
         self.storage = LibraryStorage(books: repositories.books, files: files, downloads: downloads)
+        self.comics = ComicServices(
+            repositories: repositories,
+            files: files,
+            bookSources: BookSources(
+                sources: comicSources,
+                content: .comics,
+                apps: oauthApps,
+                tokenStores: stores ?? [:],
+                authenticator: authenticator
+            )
+        )
         self.eraser = AppDataEraser(
             database: database,
             files: files,
             downloads: downloads,
             syncEngine: syncEngine,
+            comicDownloads: comics.downloads,
+            comicSyncEngine: comics.syncEngine,
             tokenCleanup: tokenCleanup
         )
         self.uiTestLinkedFolder = uiTestLinkedFolder
+        self.uiTestComicsFolder = uiTestComicsFolder
         self.uiTestImportFolder = uiTestImportFolder
         self.uiTestBookFile = uiTestBookFile
     }
@@ -102,6 +122,10 @@ struct AppEnvironment: Sendable {
         if let uiTestLinkedFolder { _ = try? await bookSources.linkFolder(at: uiTestLinkedFolder) }
         _ = try? await tokenCleanup?.run()
         _ = try? await detachedBookCheck.run()
+        try? await comics.detachedCheck.run()
+        if let uiTestComicsFolder, let source = try? await comics.bookSources.linkFolder(at: uiTestComicsFolder) {
+            _ = try? await comics.syncEngine.sync(comics.bookSources.syncTargets(for: [source]))
+        }
         for book in uiTestSeedBooks {
             // A small real EPUB, so the downloaded book opens in the reader (or a test's variant of it). Written
             // whole before the book is listed, so a test can't open it half written (P5.8's books are megabytes).
@@ -247,6 +271,9 @@ struct AppEnvironment: Sendable {
                 // Each run starts in the default view mode and sort, whatever an earlier test chose.
                 let keys = [
                     LibraryViewMode.storageKey,
+                    LibraryViewMode.comicsStorageKey,
+                    ComicSortMenu.sortKey,
+                    ComicSortMenu.reversedKey,
                     LibrarySortMenu.sortKey,
                     LibrarySortMenu.reversedKey,
                     StoredIDSet.libraryCollapsedKey,
@@ -270,6 +297,12 @@ struct AppEnvironment: Sendable {
                     try FileManager.default.createDirectory(at: books, withIntermediateDirectories: true)
                     folder = books
                 }
+                var comicsFolder: URL?
+                if arguments.contains("-UITestLinkedComics") {
+                    let comics = root.appendingPathComponent("UITest Comics", isDirectory: true)
+                    try UITestComics.write(to: comics)
+                    comicsFolder = comics
+                }
                 var importFolder: URL?
                 if let flag = arguments.firstIndex(of: "-UITestImportFolder"), flag + 1 < arguments.count {
                     importFolder = URL(fileURLWithPath: arguments[flag + 1], isDirectory: true)
@@ -280,6 +313,7 @@ struct AppEnvironment: Sendable {
                     usesKeychain: false,
                     uiTestSeedBooks: seed,
                     uiTestLinkedFolder: folder,
+                    uiTestComicsFolder: comicsFolder,
                     uiTestImportFolder: importFolder,
                     uiTestBookFile: seedBookFile(for: arguments)
                 )

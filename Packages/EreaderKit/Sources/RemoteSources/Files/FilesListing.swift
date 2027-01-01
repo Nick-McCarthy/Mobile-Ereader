@@ -10,11 +10,16 @@ enum FilesListing {
         .ubiquitousItemDownloadingStatusKey,
     ]
 
-    /// Calls `visit` with every `.epub` under `start` as it is found, with ids relative to `root`. Hidden
-    /// folders and packages are skipped. iCloud placeholders (`.Name.epub.icloud`) are listed under their real
+    /// Calls `visit` with every file with `fileExtension` under `start` as it is found, with ids relative to `root`.
+    /// Hidden folders and packages are skipped. iCloud placeholders (`.Name.epub.icloud`) are listed under their real
     /// name, unless the real file is there too (it is listed instead). Throws `CancellationError` as soon as
     /// the task is cancelled: it checks before every item, so a huge tree stops promptly.
-    static func epubs(under start: URL, root: URL, visit: (RemoteFile) throws -> Void) throws {
+    static func files(
+        withExtension fileExtension: String = "epub",
+        under start: URL,
+        root: URL,
+        visit: (RemoteFile) throws -> Void
+    ) throws {
         guard
             let enumerator = FileManager.default.enumerator(
                 at: start,
@@ -32,7 +37,7 @@ enum FilesListing {
                 if name.hasPrefix(".") { enumerator.skipDescendants() }
                 continue
             }
-            guard let realName = epubName(forFileNamed: name) else { continue }
+            guard let realName = listedName(forFileNamed: name, withExtension: fileExtension) else { continue }
             let realURL = url.deletingLastPathComponent().appendingPathComponent(realName)
             let isPlaceholder = realName != name
             // A downloaded file wins over a leftover placeholder with the same name.
@@ -81,16 +86,16 @@ enum FilesListing {
         return subfolders.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    /// The EPUB's real name for a listed file name: itself, or the name inside an iCloud placeholder.
-    /// Nil for anything that isn't an EPUB, and for other hidden files.
-    static func epubName(forFileNamed name: String) -> String? {
+    /// The file's real name for a listed file name: itself, or the name inside an iCloud placeholder.
+    /// Nil for anything with another extension, and for other hidden files.
+    static func listedName(forFileNamed name: String, withExtension fileExtension: String = "epub") -> String? {
         var realName = name
         if name.hasPrefix("."), name.hasSuffix(placeholderSuffix) {
             realName = String(name.dropFirst().dropLast(placeholderSuffix.count))
         } else if name.hasPrefix(".") {
             return nil
         }
-        guard !realName.isEmpty, realName.lowercased().hasSuffix(".epub") else { return nil }
+        guard !realName.isEmpty, realName.lowercased().hasSuffix(".\(fileExtension)") else { return nil }
         return realName
     }
 

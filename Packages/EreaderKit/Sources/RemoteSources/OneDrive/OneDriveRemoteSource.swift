@@ -11,6 +11,7 @@ import Foundation
 ///   sent the bearer token.
 public struct OneDriveRemoteSource: RemoteSource {
     public let kind = SourceKind.oneDrive
+    let content: LibraryContent
     let sourceId: String
     let client: OAuthClient
     let tokens: TokenProvider
@@ -40,11 +41,13 @@ public struct OneDriveRemoteSource: RemoteSource {
         sourceId: String,
         store: any TokenStore,
         http: any HTTPClient = URLSession.ephemeralClient,
-        authenticator: (any WebAuthenticator)? = nil
+        authenticator: (any WebAuthenticator)? = nil,
+        content: LibraryContent = .books
     ) {
         let configuration = Self.oauthConfiguration(clientId: clientId, bundleIdentifier: bundleIdentifier)
         let client = OAuthClient(configuration: configuration, http: http)
         let tokens = TokenProvider(client: client, store: store, sourceId: sourceId)
+        self.content = content
         self.sourceId = sourceId
         self.client = client
         self.tokens = tokens
@@ -84,7 +87,7 @@ public struct OneDriveRemoteSource: RemoteSource {
         return folders.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    public func enumerateEPUBs(under root: RemoteFolder, since cursor: SyncCursor?) -> RemoteChangeStream {
+    public func enumerateFiles(under root: RemoteFolder, since cursor: SyncCursor?) -> RemoteChangeStream {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -113,7 +116,7 @@ public struct OneDriveRemoteSource: RemoteSource {
                     if visited.insert(item.id).inserted {
                         queue.append(RemoteFolder(id: item.id, name: item.name, displayPath: path))
                     }
-                } else if item.file != nil, item.name.lowercased().hasSuffix(".epub") {
+                } else if item.file != nil, content.matches(fileName: item.name) {
                     yield(.upsert(item.remoteFile(displayPath: path)))
                 }
             }

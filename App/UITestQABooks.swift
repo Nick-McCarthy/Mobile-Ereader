@@ -194,7 +194,7 @@ import Foundation
         }
 
         /// A 1000 × 1400 JPEG of coloured rings, different for each number.
-        private static func picture(_ number: Int) -> Data {
+        static func picture(_ number: Int) -> Data {
             let width = 1_000
             let height = 1_400
             let info = CGImageAlphaInfo.noneSkipLast.rawValue
@@ -414,6 +414,27 @@ import Foundation
                 xml += "</navPoint>"
             }
             return xml
+        }
+    }
+
+    /// The comics folder UI tests link with `-UITestLinkedComics` (P7): "Moth Tales" with three chapters, whose names
+    /// only a natural sort puts in order, and a loose file, "One Shot". The pages are generated pictures.
+    enum UITestComics {
+        static func write(to folder: URL) throws {
+            let tales = folder.appendingPathComponent("Moth Tales", isDirectory: true)
+            try FileManager.default.createDirectory(at: tales, withIntermediateDirectories: true)
+            for (index, name) in ["Chapter 1", "Chapter 2", "Chapter 10"].enumerated() {
+                try chapter(index).write(to: tales.appendingPathComponent("\(name).cbz"))
+            }
+            try chapter(3).write(to: folder.appendingPathComponent("One Shot.cbz"))
+        }
+
+        private static func chapter(_ number: Int) -> Data {
+            UITestZip.archive(
+                (1...4).map { page in
+                    (path: "page \(page).jpg", data: UITestQABook.picture(number * 4 + page))
+                }
+            )
         }
     }
 

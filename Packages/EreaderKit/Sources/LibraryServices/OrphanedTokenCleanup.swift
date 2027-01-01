@@ -8,10 +8,11 @@ import RemoteSources
 /// database) the old tokens would stay on the device forever. Run once per launch, off the main actor.
 /// See docs/SECURITY_AND_APP_STORE.md and finding F-A1 in docs/audit-stage-1-findings.md.
 public struct OrphanedTokenCleanup: Sendable {
-    let sources: any LibrarySourceRepository
+    /// Where linked sources are kept: the books' and the comics'. A token any of them owns stays.
+    let sources: [any LibrarySourceRepository]
     let stores: [SourceKind: any TokenStore]
 
-    public init(sources: any LibrarySourceRepository, stores: [SourceKind: any TokenStore]) {
+    public init(sources: [any LibrarySourceRepository], stores: [SourceKind: any TokenStore]) {
         self.sources = sources
         self.stores = stores
     }
@@ -21,14 +22,17 @@ public struct OrphanedTokenCleanup: Sendable {
         [.dropbox: KeychainTokenStore(kind: .dropbox), .oneDrive: KeychainTokenStore(kind: .oneDrive)]
     }
 
-    /// Removes every token item whose source id isn't the linked source of that kind. Returns how many.
+    /// Removes every token item whose source id isn't a linked source of that kind. Returns how many.
     @discardableResult
     @concurrent
     public func run() async throws -> Int {
         var removed = 0
         for (kind, store) in stores {
-            let linkedId = try await sources.source(kind: kind)?.id
-            for sourceId in try store.storedSourceIds() where sourceId != linkedId {
+            var linkedIds: Set<LibrarySource.ID> = []
+            for sources in sources {
+                if let id = try await sources.source(kind: kind)?.id { linkedIds.insert(id) }
+            }
+            for sourceId in try store.storedSourceIds() where !linkedIds.contains(sourceId) {
                 try store.deleteTokens(forSource: sourceId)
                 removed += 1
             }

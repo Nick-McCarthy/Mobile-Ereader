@@ -10,10 +10,27 @@ struct BookCover: View {
     let book: Book
     let authorFormat: AuthorDisplayFormat
     let files: BookFileStore?
+
+    var body: some View {
+        CoverView(
+            title: book.title,
+            subtitle: AuthorNameFormatter.string(for: book.authorName, in: authorFormat),
+            coverPath: book.coverPath,
+            files: files
+        )
+    }
+}
+
+/// The cover of a book or a comic: the image at `coverPath`, or a placeholder with the title and subtitle.
+struct CoverView: View {
+    let title: String
+    let subtitle: String
+    let coverPath: String?
+    let files: BookFileStore?
     @State private var loaded: UIImage?
 
     private var coverURL: URL? {
-        guard let path = book.coverPath, let files else { return nil }
+        guard let path = coverPath, let files else { return nil }
         return files.url(forCoverPath: path)
     }
 
@@ -24,10 +41,7 @@ struct BookCover: View {
                 if let image = loaded ?? coverURL.flatMap(CoverImageCache.shared.cachedImage(at:)) {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
-                    PlaceholderCoverView(
-                        title: book.title,
-                        author: AuthorNameFormatter.string(for: book.authorName, in: authorFormat)
-                    )
+                    PlaceholderCoverView(title: title, author: subtitle)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 4))

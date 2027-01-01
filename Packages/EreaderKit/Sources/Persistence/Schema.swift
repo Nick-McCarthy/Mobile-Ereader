@@ -5,6 +5,67 @@ enum Schema {
     static func registerMigrations(in migrator: inout DatabaseMigrator) {
         migrator.registerMigration("v1: library schema", migrate: createV1)
         migrator.registerMigration("v2: downloaded file version", migrate: addLocalFileVersion)
+        migrator.registerMigration("v3: comics", migrate: createComics)
+    }
+
+    // MARK: - v3
+
+    /// Comics have tables of their own, sources included, so linking or unlinking comics never touches books.
+    private static func createComics(_ db: Database) throws {
+        try createSourceTable(db, named: "comic_source")
+
+        try db.create(table: "comic") { t in
+            t.primaryKey("id", .text)
+            t.column("sourceKind", .text).notNull()
+                .check(sql: "sourceKind IN ('iCloud', 'dropbox', 'oneDrive')")
+            // Null for a detached comic: its source was unlinked, and its downloaded chapters stay.
+            t.column("sourceId", .text).references("comic_source", onDelete: .setNull)
+            t.column("folderKey", .text).notNull()
+            t.column("title", .text).notNull()
+            t.column("titleSort", .text).notNull()
+            t.column("coverPath", .text)
+            t.column("coverVersion", .text)
+            t.column("dateAdded", .datetime).notNull()
+            t.column("lastOpenedAt", .datetime)
+            t.uniqueKey(["sourceId", "folderKey"])
+        }
+
+        try db.create(table: "comic_chapter") { t in
+            t.primaryKey("id", .text)
+            t.column("comicId", .text).notNull().indexed().references("comic", onDelete: .cascade)
+            t.column("remoteId", .text).notNull()
+            t.column("remotePath", .text).notNull()
+            t.column("remoteVersion", .text).notNull()
+            t.column("remoteModifiedAt", .datetime)
+            t.column("fileSize", .integer)
+            t.column("title", .text).notNull()
+            t.column("localFilePath", .text)
+            t.column("localFileVersion", .text)
+            t.column("isMissingFromSource", .boolean).notNull().defaults(to: false)
+            t.column("isRead", .boolean).notNull().defaults(to: false)
+            t.column("progression", .double).notNull().defaults(to: 0)
+                .check(sql: "progression BETWEEN 0 AND 1")
+            t.column("locatorJSON", .text)
+            t.column("lastOpenedAt", .datetime)
+        }
+    }
+
+    /// `library_source`'s columns as they stand in v1. Used by v3 only: never change it once v3 has shipped.
+    private static func createSourceTable(_ db: Database, named name: String) throws {
+        try db.create(table: name) { t in
+            t.primaryKey("id", .text)
+            t.column("kind", .text).notNull().unique()
+                .check(sql: "kind IN ('iCloud', 'dropbox', 'oneDrive')")
+            t.column("accountLabel", .text)
+            t.column("rootId", .text)
+            t.column("rootBookmark", .blob)
+            t.column("rootDisplayPath", .text).notNull().defaults(to: "")
+            t.column("syncCursor", .text)
+            t.column("status", .text).notNull().defaults(to: "ok")
+                .check(sql: "status IN ('ok', 'needsRelink', 'error')")
+            t.column("lastSyncedAt", .datetime)
+            t.column("lastSyncError", .text)
+        }
     }
 
     // MARK: - v2

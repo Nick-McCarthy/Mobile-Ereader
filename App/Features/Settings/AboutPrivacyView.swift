@@ -10,6 +10,7 @@ struct AboutPrivacyView: View {
 
     @Environment(\.appEnvironment) private var environment
     @Environment(SyncCoordinator.self) private var sync
+    @Environment(\.comicsSync) private var comicsSync
     @Environment(\.dismiss) private var dismiss
     @State private var confirming = false
     @State private var deleting = false
@@ -55,7 +56,7 @@ struct AboutPrivacyView: View {
         } message: {
             Text(
                 """
-                Every book, collection, series, bookmark, and setting on this iPhone is deleted, and all sources \
+                Every book, comic, collection, series, bookmark, and setting on this iPhone is deleted, and all sources \
                 are unlinked. Files in iCloud Drive, Dropbox, and OneDrive aren't changed. This can't be undone.
                 """
             )
@@ -74,6 +75,7 @@ struct AboutPrivacyView: View {
         deleting = true
         defer { deleting = false }
         await sync.reset()
+        await comicsSync?.reset()
         do {
             try await environment.eraser.eraseAll()
         } catch {

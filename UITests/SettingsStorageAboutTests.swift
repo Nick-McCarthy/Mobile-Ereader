@@ -76,7 +76,7 @@ final class SettingsStorageAboutTests: XCTestCase {
     @MainActor
     func testLowestRowsGrowWithDynamicType() throws {
         let app = launchInSettings(textSize: "UICTContentSizeCategoryAccessibilityXXXL")
-        for label in ["Appearance", "Storage", "About & Privacy"] {
+        for label in ["Comic Sources", "Appearance", "Storage", "About & Privacy"] {
             assertGrown(app, label)
         }
         tapFormButton(app, "About & Privacy")
@@ -95,7 +95,8 @@ final class SettingsStorageAboutTests: XCTestCase {
         assertGrown(app, note, named: "The contrast note", above: 45)
 
         let checked: Set = [
-            "Appearance", "Storage", "About & Privacy", "Privacy Policy", "Delete All App Data…", "reader-contrast",
+            "Comic Sources", "Appearance", "Storage", "About & Privacy", "Privacy Policy", "Delete All App Data…",
+            "reader-contrast",
         ]
         XCTAssertEqual(checked, XCTestCase.rowsCheckedAtLargeType, "Check every row the audit skips")
     }

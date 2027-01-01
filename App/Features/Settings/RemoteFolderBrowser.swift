@@ -34,6 +34,7 @@ private struct RemoteFolderList: View {
     let kind: SourceKind
     let remote: any RemoteSource
     let onChoose: (RemoteFolder) -> Void
+    @Environment(\.libraryContent) private var content
     @State private var state = LoadState.loading
 
     enum LoadState {
@@ -59,7 +60,7 @@ private struct RemoteFolderList: View {
                 } header: {
                     Text("Folders").foregroundStyle(.secondaryText)
                 }
-                Text("Books in the folder you choose, and in every folder inside it, are added to your library.")
+                Text(explanation)
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -69,6 +70,13 @@ private struct RemoteFolderList: View {
         .navigationTitle(folder?.name ?? kind.serviceName)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
+    }
+
+    private var explanation: LocalizedStringKey {
+        switch content {
+        case .books: "Books in the folder you choose, and in every folder inside it, are added to your library."
+        case .comics: "Choose the folder that holds your comics: a folder for each comic, with a CBZ file per chapter."
+        }
     }
 
     @ViewBuilder

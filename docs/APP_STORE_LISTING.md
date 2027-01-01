@@ -38,7 +38,7 @@ app reads, stores, or sends must update the privacy answers here and the
 | Age rating | Answer *None* / *No* throughout the questionnaire: the app has no user-generated content it shows others, no web browsing of its own (links in books open in Safari's viewer), no chat, and no purchases. Expect 4+. |
 | Content rights | Likely **No** (it doesn't contain, show, or access third-party content of its own): the app ships no books and opens only files the user brings. If the question's wording has changed, answer for that: the user's own files, nothing supplied by the app. |
 | Encryption | Answered by the app: `ITSAppUsesNonExemptEncryption = NO` (only Apple's HTTPS). |
-| Version | 1.0.0 (`MARKETING_VERSION` in `project.yml`); the build number is the Release run number. |
+| Version | 1.1.0 (`MARKETING_VERSION` in `project.yml`); the build number is the Release run number. |
 
 ## App Privacy ("nutrition label")
 Answer **Data Not Collected**. Apple counts data as collected when it leaves the device in a way the developer or

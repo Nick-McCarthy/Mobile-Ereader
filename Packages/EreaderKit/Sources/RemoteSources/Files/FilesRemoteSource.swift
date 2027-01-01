@@ -22,8 +22,11 @@ public actor FilesRemoteSource: RemoteSource {
     public private(set) var bookmark: Data?
     private let picker: (any FolderPicking)?
 
-    public init(bookmark: Data?, picker: (any FolderPicking)? = nil) {
+    private nonisolated let content: LibraryContent
+
+    public init(bookmark: Data?, content: LibraryContent = .books, picker: (any FolderPicking)? = nil) {
         self.bookmark = bookmark
+        self.content = content
         self.picker = picker
     }
 
@@ -61,7 +64,7 @@ public actor FilesRemoteSource: RemoteSource {
         }
     }
 
-    public nonisolated func enumerateEPUBs(
+    public nonisolated func enumerateFiles(
         under root: RemoteFolder,
         since cursor: SyncCursor?
     ) -> RemoteChangeStream {
@@ -69,7 +72,7 @@ public actor FilesRemoteSource: RemoteSource {
             let task = Task {
                 do {
                     let rootURL = try await self.resolveRoot()
-                    try await Self.walk(rootURL, from: root, into: continuation)
+                    try await Self.walk(rootURL, from: root, listing: self.content.fileExtension, into: continuation)
                     continuation.yield(.cursor(SyncCursor("files:\(Int(Date().timeIntervalSince1970))")))
                     continuation.finish()
                 } catch is CancellationError {
@@ -88,13 +91,16 @@ public actor FilesRemoteSource: RemoteSource {
     private static func walk(
         _ root: URL,
         from folder: RemoteFolder,
+        listing fileExtension: String,
         into continuation: AsyncThrowingStream<RemoteChange, any Error>.Continuation
     ) async throws {
         try withAccess(to: root) { root in
             let start = try FilesListing.url(for: folder.id, in: root)
             guard FilesListing.isDirectory(start) else { throw RemoteSourceError.notFound }
             continuation.yield(.reset)
-            try FilesListing.epubs(under: start, root: root) { _ = continuation.yield(.upsert($0)) }
+            try FilesListing.files(withExtension: fileExtension, under: start, root: root) {
+                _ = continuation.yield(.upsert($0))
+            }
         }
     }
 

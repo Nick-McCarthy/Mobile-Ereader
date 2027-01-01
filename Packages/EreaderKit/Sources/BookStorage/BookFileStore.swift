@@ -8,6 +8,8 @@ import Foundation
 public struct BookFileStore: Sendable {
     public static let localBooksDirectory = "Books/local"
     public static let remoteBooksDirectory = "Books/remote"
+    /// Downloaded comic chapters (docs/COMICS.md).
+    public static let comicsDirectory = "Comics"
 
     /// Usually `Application Support`. Book paths are relative to it.
     public let applicationSupport: URL
@@ -66,15 +68,32 @@ public struct BookFileStore: Sendable {
     /// Where a download of the book is written before it is complete: `Books/remote/<bookId>.partial`.
     /// It's on the same volume as the final file, so committing it is a rename.
     public func partialDownloadURL(bookId: String) throws -> URL {
-        let directory = url(forBookPath: Self.remoteBooksDirectory)
+        try partialDownloadURL(id: bookId, in: Self.remoteBooksDirectory)
+    }
+
+    /// The same for a comic chapter: `Comics/<chapterId>.partial`.
+    public func partialDownloadURL(chapterId: String) throws -> URL {
+        try partialDownloadURL(id: chapterId, in: Self.comicsDirectory)
+    }
+
+    private func partialDownloadURL(id: String, in directoryPath: String) throws -> URL {
+        let directory = url(forBookPath: directoryPath)
         try FileProtection.createDirectory(at: directory)
-        return directory.appendingPathComponent("\(try Self.safeFileName(bookId)).partial", isDirectory: false)
+        return directory.appendingPathComponent("\(try Self.safeFileName(id)).partial", isDirectory: false)
     }
 
     /// Moves a finished download to `Books/remote/<bookId>.epub`, replacing any older copy in one step, applies
     /// Data Protection, and excludes it from backups (it can be downloaded again). Returns the stored path.
     public func commitDownload(from partial: URL, bookId: String) throws -> String {
-        let path = "\(Self.remoteBooksDirectory)/\(try Self.safeFileName(bookId)).epub"
+        try commitDownload(from: partial, toPath: "\(Self.remoteBooksDirectory)/\(try Self.safeFileName(bookId)).epub")
+    }
+
+    /// The same for a comic chapter: `Comics/<chapterId>.cbz`.
+    public func commitDownload(from partial: URL, chapterId: String) throws -> String {
+        try commitDownload(from: partial, toPath: "\(Self.comicsDirectory)/\(try Self.safeFileName(chapterId)).cbz")
+    }
+
+    private func commitDownload(from partial: URL, toPath path: String) throws -> String {
         let destination = url(forBookPath: path)
         try FileProtection.createDirectory(at: destination.deletingLastPathComponent())
         if FileManager.default.fileExists(atPath: destination.path(percentEncoded: false)) {
@@ -122,10 +141,11 @@ public struct BookFileStore: Sendable {
         try Self.removeIfPresent(url(forCoverPath: path))
     }
 
-    /// Deletes every stored book (`Books/`) and cover thumbnail (`Caches/Covers`), for *Delete All App Data*
-    /// (P4.4). The database is elsewhere and isn't touched.
+    /// Deletes every stored book (`Books/`), comic chapter (`Comics/`), and cover thumbnail (`Caches/Covers`), for
+    /// *Delete All App Data* (P4.4). The database is elsewhere and isn't touched.
     public func removeAllFiles() throws {
         try Self.removeIfPresent(applicationSupport.appendingPathComponent("Books", isDirectory: true))
+        try Self.removeIfPresent(applicationSupport.appendingPathComponent(Self.comicsDirectory, isDirectory: true))
         try Self.removeIfPresent(coversDirectory)
     }
 

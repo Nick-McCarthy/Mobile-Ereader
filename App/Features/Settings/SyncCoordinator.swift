@@ -4,7 +4,8 @@ import Observation
 import Persistence
 
 /// Runs syncs for Settings (*Sync Now*, *Sync This Source*), pull-to-refresh, and the library banner, and keeps
-/// the latest progress of each source for them to show. One sync at a time. See docs/UI_SPEC.md#settings.
+/// the latest progress of each source for them to show. One sync at a time. The books and the comics have one each,
+/// so either can sync, or be unlinked, without the other (`View.forComics`). See docs/UI_SPEC.md#settings.
 @MainActor
 @Observable
 final class SyncCoordinator {
@@ -13,10 +14,10 @@ final class SyncCoordinator {
     private(set) var isSyncing = false
     private var running: Task<Void, Never>?
 
-    private let engine: SyncEngine
+    private let engine: any LibrarySyncing
     private let bookSources: BookSources
 
-    init(engine: SyncEngine, bookSources: BookSources) {
+    init(engine: any LibrarySyncing, bookSources: BookSources) {
         self.engine = engine
         self.bookSources = bookSources
     }

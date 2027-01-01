@@ -15,12 +15,12 @@ public protocol RemoteSource: Sendable {
     /// Sub-folders of `folder`, or of the top level when nil, for the folder browser.
     func listFolders(in folder: RemoteFolder?) async throws -> [RemoteFolder]
 
-    /// Every `.epub` under `root`, recursively.
+    /// Every file of the adapter's kind (`LibraryContent.fileExtension`: `.epub` or `.cbz`) under `root`, recursively.
     ///
     /// With no cursor (or one the provider no longer accepts), the stream starts with `.reset` and lists every
     /// book. With a valid cursor it lists only changes since then. Either way it ends with `.cursor` to save for
     /// the next sync. The stream throws `RemoteSourceError` on failure.
-    func enumerateEPUBs(under root: RemoteFolder, since cursor: SyncCursor?) -> RemoteChangeStream
+    func enumerateFiles(under root: RemoteFolder, since cursor: SyncCursor?) -> RemoteChangeStream
 
     /// Ranged access to the file for reading metadata without a full download, or nil if not supported.
     func byteRangeReader(for file: RemoteFile) -> (any ByteRangeReading)?
@@ -29,7 +29,7 @@ public protocol RemoteSource: Sendable {
     func download(_ file: RemoteFile, to destination: URL, progress: @escaping @Sendable (Double) -> Void) async throws
 }
 
-/// The stream `RemoteSource.enumerateEPUBs` returns.
+/// The stream `RemoteSource.enumerateFiles` returns.
 public typealias RemoteChangeStream = AsyncThrowingStream<RemoteChange, any Error>
 
 /// The account shown in Settings after linking. Kept on the device only.
@@ -61,7 +61,7 @@ public struct RemoteFolder: Equatable, Hashable, Sendable {
     public static let root = RemoteFolder(id: "", name: "", displayPath: "/")
 }
 
-/// An EPUB file in a remote source.
+/// A book (EPUB) or comic chapter (CBZ) in a remote source.
 public struct RemoteFile: Equatable, Hashable, Sendable {
     /// Stable provider id. A book is unique per (source, remoteId).
     public var remoteId: String
@@ -99,7 +99,7 @@ public struct SyncCursor: Equatable, Hashable, Sendable {
     }
 }
 
-/// One item from `RemoteSource.enumerateEPUBs`.
+/// One item from `RemoteSource.enumerateFiles`.
 public enum RemoteChange: Equatable, Sendable {
     /// A full listing follows: any book of this source that isn't upserted before the final `.cursor` is
     /// missing from the source.

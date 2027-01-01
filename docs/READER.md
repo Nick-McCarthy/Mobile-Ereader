@@ -2,6 +2,8 @@
 
 Engine: **Readium Swift Toolkit** (`ReadiumShared`, `ReadiumStreamer`, `ReadiumNavigator`, `ReadiumAdapterGCDWebServer` only if required by the chosen version). Open the file with `AssetRetriever` + `PublicationOpener`, present `EPUBNavigatorViewController` wrapped in a `UIViewControllerRepresentable` (`ReaderContainerView`). Pin the exact Readium version in `Package.resolved`; read its migration guide before bumping.
 
+The comic chapter viewer is a separate screen that shares the navigator host, delegate, and content blocker: see [`COMICS.md`](COMICS.md#reading-a-chapter).
+
 ## As implemented (P5.1)
 - **Opening** (`ReaderView`, `ReaderModel` in `App/Features/Reader`): the book's local file is checked first with `EPUBReadability.check(fileAt:)` (EPUBMetadata, within `EPUBLimits`), then opened with `AssetRetriever(httpClient: DefaultHTTPClient(configuration: .ephemeral))` and `PublicationOpener(parser: EPUBParser())`, with no content protections. Readium 3.11 needs no HTTP server, so `ReadiumAdapterGCDWebServer` isn't linked; the HTTP client is required by the API but never used for a `file:` URL.
 - **DRM and damaged files:** `EPUBReadability` reports DRM when the archive has `META-INF/license.lcpl` (LCP), `META-INF/rights.xml` (Adobe ADEPT), or an `encryption.xml` using any algorithm other than font obfuscation (`http://www.idpf.org/2008/embedding`, `http://ns.adobe.com/pdf/enc#RC`). A file that isn't a ZIP, has no package document, or that Readium can't open is *unreadable*; a restricted publication is also treated as DRM. The reader then shows *Protected Book* ("… is DRM-protected and can't be opened."), *Can't Open Book*, or *Book File Missing* with a *Close* button.
