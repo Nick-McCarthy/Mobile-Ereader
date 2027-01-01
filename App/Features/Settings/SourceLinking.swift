@@ -39,6 +39,9 @@ final class SourceLinking {
     func signIn(to kind: SourceKind, with linking: BookSources) async {
         guard signingIn == nil else { return }
         if let signedIn, signedIn.kind == kind {
+            // Cleared first: a browser that never opened left this set, and setting it again would change nothing.
+            pendingLink = nil
+            try? await Task.sleep(for: .milliseconds(100))
             pendingLink = signedIn
             return
         }
@@ -75,7 +78,8 @@ final class SourceLinking {
 @MainActor
 enum PresentedScreens {
     /// The sign-in page hands back its result while it is still closing, when UIKit can drop a sheet or alert
-    /// presented over it, so wait for it to go first (P7.3). Gives up after `timeout`, so a screen that stays can't block the app.
+    /// presented over it, so wait for it to go first (P7.3).
+    /// Gives up after `timeout`, so a screen that stays can't block the app.
     static func waitUntilClosed(timeout: Duration = .seconds(5)) async {
         let deadline = ContinuousClock.now + timeout
         while isShowingAny, ContinuousClock.now < deadline {
