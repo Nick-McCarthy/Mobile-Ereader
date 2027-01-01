@@ -172,6 +172,7 @@ Spec: [`READER.md`](READER.md).
 - [x] **P7.1 Comic reader** — a Comics tab like the library, a chapters page (title card, back button, chapter list), and a vertically scrolling chapter viewer in Readium with a back button, a chapter menu, and *Back to Top*. Comics folders are linked, synced, and unlinked apart from the books', with the folder structure explained in the app. Asked for by the owner after 1.0. See [`COMICS.md`](COMICS.md).
 - [x] **P7.4 Previous and next chapter** — arrows at the bottom of the chapter viewer with the chapter's number between them; a chapter that isn't downloaded is downloaded first. Asked for by the owner.
 - [x] **P7.2 Smaller chapter viewer controls** — three small floating buttons in the corners replace the full-width bars, so they don't cover the page. Asked for by the owner after the first 1.1.0 TestFlight build.
+- [ ] **P7.3 Linking after the first sign-in** — Dropbox and OneDrive should link on the first try. The folder browser now waits for the sign-in page to close, and the row says when a sign-in didn't finish or a folder is still to be chosen. Open until the owner confirms it on a real OneDrive account. Reported by the owner from the 1.1.0 TestFlight build.
   *Done when:* a linked folder with a folder per comic and a CBZ per chapter shows up in the tab, a chapter reads from top to bottom and keeps its place, and unlinking comics or books leaves the other as it was.
 
 ## Later / nice-to-have (not in concept, don't build without asking)

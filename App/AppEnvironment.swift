@@ -54,7 +54,9 @@ struct AppEnvironment: Sendable {
         uiTestImportFolder: URL? = nil,
         uiTestBookFile: Data? = nil,
         oauthApps: OAuthApps = .none,
-        authenticator: (any WebAuthenticator)? = nil
+        authenticator: (any WebAuthenticator)? = nil,
+        uiTestTokenStores: [SourceKind: any TokenStore] = [:],
+        http: any HTTPClient = URLSession.ephemeralClient
     ) {
         self.repositories = DatabaseRepositories(database: database)
         self.files = files
@@ -68,7 +70,8 @@ struct AppEnvironment: Sendable {
         let bookSources = BookSources(
             sources: sources,
             apps: oauthApps,
-            tokenStores: stores ?? [:],
+            tokenStores: stores ?? uiTestTokenStores,
+            http: http,
             authenticator: authenticator
         )
         self.bookSources = bookSources
@@ -97,7 +100,8 @@ struct AppEnvironment: Sendable {
                 sources: comicSources,
                 content: .comics,
                 apps: oauthApps,
-                tokenStores: stores ?? [:],
+                tokenStores: stores ?? uiTestTokenStores,
+                http: http,
                 authenticator: authenticator
             )
         )
@@ -307,6 +311,8 @@ struct AppEnvironment: Sendable {
                 if let flag = arguments.firstIndex(of: "-UITestImportFolder"), flag + 1 < arguments.count {
                     importFolder = URL(fileURLWithPath: arguments[flag + 1], isDirectory: true)
                 }
+                // A made-up OneDrive to sign in to and link (`-UITestOneDrive`).
+                let oneDrive = arguments.contains("-UITestOneDrive")
                 return AppEnvironment(
                     database: try AppDatabase.inMemory(),
                     files: files,
@@ -315,7 +321,11 @@ struct AppEnvironment: Sendable {
                     uiTestLinkedFolder: folder,
                     uiTestComicsFolder: comicsFolder,
                     uiTestImportFolder: importFolder,
-                    uiTestBookFile: seedBookFile(for: arguments)
+                    uiTestBookFile: seedBookFile(for: arguments),
+                    oauthApps: oneDrive ? UITestOneDrive.apps : .none,
+                    authenticator: oneDrive ? UITestAuthenticator() : nil,
+                    uiTestTokenStores: oneDrive ? [.oneDrive: UITestTokenStore()] : [:],
+                    http: oneDrive ? UITestDriveHTTP() : URLSession.ephemeralClient
                 )
             }
         #endif

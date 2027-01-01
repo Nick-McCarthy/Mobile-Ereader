@@ -213,6 +213,7 @@ struct SourceDetailView: View {
         } catch RemoteSourceError.cancelled {
             // The user closed the sign-in page.
         } catch {
+            await PresentedScreens.waitUntilClosed()
             errorMessage = String(
                 localized: "Couldn't sign in to \(source.kind.serviceName). Check your connection and try again."
             )
