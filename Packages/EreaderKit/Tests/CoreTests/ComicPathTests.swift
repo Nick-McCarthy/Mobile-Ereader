@@ -36,4 +36,17 @@ struct ComicPathTests {
         #expect(ComicPath.isOrderedBefore("Chapter 2", "Chapter 10"))
         #expect(!ComicPath.isOrderedBefore("Chapter 10", "Chapter 2"))
     }
+
+    @Test(
+        "The chapter's number is read from its title",
+        arguments: [
+            ("Chapter 1", "1"), ("Chapter 010", "10"), ("Chapter 000", "0"), ("chapter 00.5", "0.5"),
+            ("Ch.12.5 - 3 Lamps", "12.5"), ("Vol 2 Ch 7", "7"), ("Volume 2 · Chapter 07", "7"),
+            ("Volume 2 · Extra", nil), ("Issue #8", "8"), ("012 - The 3 Lamps", "12"),
+            ("Moth Tales 004 (2020) [Digital 2]", "4"), ("Moths 2 11", "11"), ("Sketch 9", "9"), ("One Shot", nil),
+        ] as [(String, String?)]
+    )
+    func chapterNumbers(title: String, number: String?) {
+        #expect(ComicPath.chapterNumber(in: title) == number)
+    }
 }

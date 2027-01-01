@@ -56,4 +56,29 @@ public struct ComicPath: Equatable, Sendable {
     public static func isOrderedBefore(_ lhs: String, _ rhs: String) -> Bool {
         lhs.localizedStandardCompare(rhs) == .orderedAscending
     }
+
+    /// The number in a chapter's title, such as "12" in "Volume 2 · Chapter 012" or "4.5" in "Moth Tales 4.5 (2020)".
+    /// Nil if it has none. A number after "Chapter", "Ch.", "Episode", "Issue" or "#" wins, then one that starts the
+    /// file's name, then the last one.
+    public static func chapterNumber(in title: String) -> String? {
+        // Folders, and notes in brackets such as the year, aren't the chapter.
+        let file = title.components(separatedBy: " · ").last ?? title
+        let name =
+            file
+            .replacingOccurrences(of: #"\([^)]*\)|\[[^\]]*\]"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+        let number = "[0-9]+(?:[.][0-9]+)?"
+        let patterns = [
+            "(?i)(?<![a-z])(?:chapter|chap|ch|episode|ep|issue|#)[ ._#-]*" + number,
+            "^" + number,
+            number + "(?=[^0-9]*$)",
+        ]
+        for pattern in patterns {
+            guard let match = name.range(of: pattern, options: .regularExpression) else { continue }
+            let marked = String(name[match])
+            guard let digits = marked.range(of: number, options: .regularExpression) else { continue }
+            return marked[digits].replacingOccurrences(of: "^0+(?=[0-9])", with: "", options: .regularExpression)
+        }
+        return nil
+    }
 }

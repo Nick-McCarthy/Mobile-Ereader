@@ -49,6 +49,7 @@ final class ComicsTests: XCTestCase {
         tales.tap()
         let first = chapter(app, "Chapter 1")
         XCTAssertTrue(first.waitForExistence(timeout: 10))
+        XCTAssertEqual(chapter(app, "Chapter 2").value as? String, "Not downloaded")
         first.tap()
 
         // The first page shows, with the controls.
@@ -60,10 +61,18 @@ final class ComicsTests: XCTestCase {
         XCTAssertEqual(menu.value as? String, "Chapter 1")
         XCTAssertTrue(backToTop.exists)
         XCTAssertGreaterThan(page.frame.width, app.windows.firstMatch.frame.width - 2, "Pages fill the width")
-        // Small buttons in the corners, with no bar behind them.
+        // The arrows are at the bottom in the middle, with the chapter's number between them.
+        let previous = app.buttons["Previous Chapter"]
+        let next = app.buttons["Next Chapter"]
+        let number = app.staticTexts["chapter-number"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        XCTAssertEqual(next.value as? String, "Chapter 2")
+        XCTAssertFalse(previous.exists, "There's nothing before the first chapter")
+        XCTAssertEqual(number.label, "Chapter 1")
+        // Small buttons, with no bar behind them.
         let back = app.buttons["Back to Chapters"]
         let window = app.windows.firstMatch.frame
-        for control in [back, menu, backToTop] {
+        for control in [back, menu, backToTop, next, number] {
             XCTAssertLessThan(control.frame.width, 60, "\(control) isn't small")
             XCTAssertLessThan(control.frame.height, 60, "\(control) isn't small")
         }
@@ -73,6 +82,10 @@ final class ComicsTests: XCTestCase {
         XCTAssertLessThan(menu.frame.maxY, window.height / 4, "The chapter menu isn't at the top")
         XCTAssertGreaterThan(backToTop.frame.minX, window.width * 3 / 4, "Back to Top isn't on the right")
         XCTAssertGreaterThan(backToTop.frame.minY, window.height * 3 / 4, "Back to Top isn't at the bottom")
+        XCTAssertEqual(number.frame.midX, window.midX, accuracy: 3, "The number isn't in the middle")
+        XCTAssertGreaterThan(number.frame.minY, window.height * 3 / 4, "The number isn't at the bottom")
+        XCTAssertGreaterThanOrEqual(next.frame.minX, number.frame.maxX, "Next isn't after the number")
+        XCTAssertLessThanOrEqual(next.frame.maxX, backToTop.frame.minX, "Next overlaps Back to Top")
         attachScreenshot(app, named: "Comic chapter viewer")
         try auditAccessibility(app)
 
@@ -94,6 +107,15 @@ final class ComicsTests: XCTestCase {
         let atTop = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: page)
         wait(for: [atTop], timeout: 10)
 
+        // Next opens the chapter after, which has to be downloaded first.
+        next.tap()
+        let second = expectation(for: NSPredicate(format: "value == %@", "Chapter 2"), evaluatedWith: menu)
+        wait(for: [second], timeout: 10)
+        XCTAssertTrue(page.waitForExistence(timeout: 45), "The next chapter didn't download and open")
+        XCTAssertEqual(number.label, "Chapter 2")
+        XCTAssertLessThanOrEqual(previous.frame.maxX, number.frame.minX, "Previous isn't before the number")
+        attachScreenshot(app, named: "Comic chapter arrows")
+
         // The menu moves to another chapter.
         menu.tap()
         let tenth = app.buttons["Chapter 10"].firstMatch
@@ -101,14 +123,20 @@ final class ComicsTests: XCTestCase {
         tenth.tap()
         let moved = expectation(for: NSPredicate(format: "value == %@", "Chapter 10"), evaluatedWith: menu)
         wait(for: [moved], timeout: 10)
-        XCTAssertTrue(app.webViews.images["Page 1 of 4"].waitForExistence(timeout: 45))
+        XCTAssertTrue(page.waitForExistence(timeout: 45))
+        XCTAssertFalse(next.exists, "There's nothing after the last chapter")
+
+        previous.tap()
+        let returned = expectation(for: NSPredicate(format: "value == %@", "Chapter 2"), evaluatedWith: menu)
+        wait(for: [returned], timeout: 10)
+        XCTAssertTrue(page.waitForExistence(timeout: 45))
 
         back.tap()
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         let read = expectation(for: NSPredicate(format: "value == %@", "Downloaded, Read"), evaluatedWith: first)
         wait(for: [read], timeout: 10)
         XCTAssertTrue((chapter(app, "Chapter 10").value as? String)?.hasPrefix("Downloaded") == true)
-        XCTAssertEqual(chapter(app, "Chapter 2").value as? String, "Not downloaded")
+        XCTAssertTrue((chapter(app, "Chapter 2").value as? String)?.hasPrefix("Downloaded") == true)
     }
 
     @MainActor

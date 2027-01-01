@@ -8,9 +8,10 @@ import ReadiumShared
 import SwiftUI
 import UIKit
 
-/// The chapter viewer (P7): a chapter's pictures in one long scroll, shown by Readium. Three small
-/// buttons float over it, with no bars behind them: the way back (top left), the menu of chapters (top right), and
-/// *Back to Top* (bottom right). Scrolling hides them, and a tap, or reaching the end, shows them.
+/// The chapter viewer (P7): a chapter's pictures in one long scroll, shown by Readium. Small controls float over it,
+/// with no bars behind them: the way back (top left), the menu of chapters (top right), the previous and next chapter
+/// with the open one's number between them (bottom middle), and *Back to Top* (bottom right). Scrolling hides them, and
+/// a tap, or reaching the end, shows them.
 /// See docs/COMICS.md#screens.
 struct ComicReaderView: View {
     let comicId: Comic.ID
@@ -113,23 +114,76 @@ struct ComicReaderView: View {
                 Spacer()
                 if let model { chapterMenu(model) }
             }
+            .dynamicTypeSize(...Self.largestButtons)
             Spacer()
-            if isReading {
-                HStack {
-                    Spacer()
+            HStack(spacing: 0) {
+                // As wide as Back to Top, so the arrows are in the middle of the screen.
+                backToTopLabel.hidden()
+                Spacer(minLength: 4)
+                // Also while a chapter downloads, or can't be read, so the reader can go on to another.
+                if let model, model.chapters.count > 1 { chapterStepper(model) }
+                Spacer(minLength: 4)
+                if isReading {
                     Button {
                         model?.backToTop()
                     } label: {
-                        FloatingControlLabel(systemImage: "arrow.up.to.line", shape: Circle())
+                        backToTopLabel
                     }
                     .accessibilityLabel("Back to Top")
+                } else {
+                    backToTopLabel.hidden()
                 }
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 4)
-        // They grow with the text size, but not so far that they cover the page.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    /// The buttons grow with the text size, but not so far that they cover the page.
+    private static let largestButtons = DynamicTypeSize.accessibility1
+
+    private var backToTopLabel: some View {
+        FloatingControlLabel(systemImage: "arrow.up.to.line", shape: Circle())
+            .dynamicTypeSize(...Self.largestButtons)
+    }
+
+    /// The arrows to the chapters before and after, with the open one's number between them.
+    private func chapterStepper(_ model: ComicReaderModel) -> some View {
+        HStack(spacing: 4) {
+            stepButton("Previous Chapter", systemImage: "arrow.backward", to: model.previousChapter)
+            Text(verbatim: ComicPath.chapterNumber(in: model.chapter.title) ?? model.chapter.title)
+                .font(.callout.weight(.semibold))
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(SwiftUI.Color(uiColor: .systemBackground), in: Capsule())
+                .overlay { Capsule().strokeBorder(SwiftUI.Color(uiColor: .separator)) }
+                .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+                .accessibilityLabel(model.chapter.title)
+                .accessibilityIdentifier("chapter-number")
+            stepButton("Next Chapter", systemImage: "arrow.forward", to: model.nextChapter)
+        }
+    }
+
+    /// At the first or last chapter the arrow is left out, and its space kept so the others don't move.
+    @ViewBuilder private func stepButton(
+        _ label: LocalizedStringKey,
+        systemImage: String,
+        to chapter: ComicChapter?
+    ) -> some View {
+        let icon = FloatingControlLabel(systemImage: systemImage, shape: Circle())
+            .dynamicTypeSize(...Self.largestButtons)
+        if let chapter {
+            Button {
+                model?.open(chapterId: chapter.id)
+            } label: {
+                icon
+            }
+            .accessibilityLabel(label)
+            .accessibilityValue(chapter.title)
+        } else {
+            icon.hidden()
+        }
     }
 
     private func chapterMenu(_ model: ComicReaderModel) -> some View {
@@ -248,6 +302,16 @@ final class ComicReaderModel {
 
     // MARK: Moving between chapters
 
+    var previousChapter: ComicChapter? { neighbour(-1) }
+    var nextChapter: ComicChapter? { neighbour(1) }
+
+    /// The chapter `offset` places along in reading order, or nil past either end.
+    private func neighbour(_ offset: Int) -> ComicChapter? {
+        guard let index = chapters.firstIndex(where: { $0.id == chapter.id }) else { return nil }
+        return chapters.indices.contains(index + offset) ? chapters[index + offset] : nil
+    }
+
+    /// Opens another chapter, downloading it first if it isn't on the device.
     func open(chapterId: ComicChapter.ID) {
         guard chapterId != chapter.id, let next = chapters.first(where: { $0.id == chapterId }) else { return }
         load(next)
