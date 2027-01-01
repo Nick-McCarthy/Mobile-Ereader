@@ -9,16 +9,18 @@ struct SettingsView: View {
     @Environment(\.appEnvironment) private var environment
     @Environment(\.comicsSync) private var comicsSync
     @State private var sources: [LibrarySource] = []
+    @State private var linking = SourceLinking()
 
     var body: some View {
         NavigationStack {
             Form {
                 ThemedRows {
-                    BookSourcesSection(sources: sources)
+                    BookSourcesSection(sources: sources, state: linking)
                     librarySection
                 }
             }
             .themedScreen()
+            .linksSources(linking)
             .navigationTitle("Settings")
             .navigationDestination(for: SourceRoute.self) { route in
                 switch route.content {

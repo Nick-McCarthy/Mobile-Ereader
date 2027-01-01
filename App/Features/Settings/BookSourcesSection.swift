@@ -3,7 +3,6 @@ import LibraryServices
 import Persistence
 import RemoteSources
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// How Settings and the library name each service.
 extension SourceKind {
@@ -50,15 +49,11 @@ extension LibrarySource {
 /// Now*, and the read-only promise. See docs/UI_SPEC.md#settings.
 struct BookSourcesSection: View {
     let sources: [LibrarySource]
+    /// The screen's, which shows its sheets (`View.linksSources`).
+    let state: SourceLinking
     @Environment(\.appEnvironment) private var environment
     @Environment(\.libraryContent) private var content
     @Environment(SyncCoordinator.self) private var sync
-    @State private var pickingFolder = false
-    /// Dropbox or OneDrive while its sign-in page is up.
-    @State private var signingIn: SourceKind?
-    /// Signed in to Dropbox or OneDrive; choosing the folder.
-    @State private var pendingLink: PendingLink?
-    @State private var errorMessage: String?
 
     private var linking: BookSources? { environment?.sources(for: content).linking }
 
@@ -85,26 +80,6 @@ struct BookSourcesSection: View {
         } header: {
             Text(content == .comics ? "Comic Sources" : "Book Sources").foregroundStyle(.secondaryText)
         }
-        .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
-            guard case .success(let url) = result else { return }
-            Task { await link(url) }
-        }
-        .sheet(item: $pendingLink) { pending in
-            RemoteFolderBrowser(
-                kind: pending.kind,
-                remote: pending.remote,
-                onChoose: { folder in finishLinking(pending, folder: folder) },
-                onCancel: { cancelLinking(pending) }
-            )
-        }
-        .alert(
-            "Couldn't Link Folder",
-            isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(errorMessage ?? "")
-        }
     }
 
     @ViewBuilder
@@ -116,14 +91,14 @@ struct BookSourcesSection: View {
         } else if linking?.isAvailable(kind) == true {
             Button {
                 if kind == .iCloud {
-                    pickingFolder = true
-                } else {
-                    Task { await signIn(to: kind) }
+                    state.pickingFolder = true
+                } else if let linking {
+                    Task { await state.signIn(to: kind, with: linking) }
                 }
             } label: {
-                SourceRow(kind: kind, source: nil, progress: nil, signingIn: signingIn == kind)
+                SourceRow(kind: kind, source: nil, progress: nil, signingIn: state.signingIn == kind)
             }
-            .disabled(signingIn != nil)
+            .disabled(state.signingIn != nil)
             .accessibilityHint(kind == .iCloud ? linkHint : signInHint)
         } else {
             SourceRow(kind: kind, source: nil, progress: nil, available: false)
@@ -141,46 +116,6 @@ struct BookSourcesSection: View {
                 Task { await sync.sync() }
             }
         }
-    }
-
-    private func link(_ url: URL) async {
-        errorMessage = await FolderLinking.link(url, content: content, environment: environment, sync: sync)
-    }
-
-    /// Shows the service's sign-in page; once signed in, the folder browser.
-    private func signIn(to kind: SourceKind) async {
-        guard let linking else { return }
-        signingIn = kind
-        defer { signingIn = nil }
-        do {
-            pendingLink = try await linking.signIn(to: kind)
-        } catch RemoteSourceError.cancelled {
-            // The user closed the sign-in page.
-        } catch {
-            errorMessage = String(
-                localized: "Couldn't sign in to \(kind.serviceName). Check your connection and try again."
-            )
-        }
-    }
-
-    private func finishLinking(_ pending: PendingLink, folder: RemoteFolder) {
-        pendingLink = nil
-        guard let linking else { return }
-        Task {
-            do {
-                let source = try await linking.finishLinking(pending, folder: folder)
-                await sync.sync(only: source.id)
-            } catch {
-                errorMessage = String(localized: "\(pending.kind.serviceName) couldn't be linked. Try again.")
-            }
-        }
-    }
-
-    /// Backing out of the folder browser signs out again, so no tokens are left without a source.
-    private func cancelLinking(_ pending: PendingLink) {
-        pendingLink = nil
-        guard let linking else { return }
-        Task { await linking.cancelLinking(pending) }
     }
 }
 

@@ -10,6 +10,7 @@ struct ComicSourcesView: View {
     /// Nil until the first read, so the guide doesn't show and move when a folder is already linked.
     @State private var sources: [LibrarySource]?
     @State private var showsGuide = false
+    @State private var linking = SourceLinking()
 
     var body: some View {
         Form {
@@ -22,8 +23,7 @@ struct ComicSourcesView: View {
                             Text("How to Set Up Your Folder").foregroundStyle(.secondaryText)
                         }
                     }
-                    // In one place either way: it holds the state of the linking in progress.
-                    BookSourcesSection(sources: sources)
+                    BookSourcesSection(sources: sources, state: linking)
                     if !sources.isEmpty {
                         Section {
                             DisclosureGroup("How to Set Up Your Folder", isExpanded: $showsGuide) { guide }
@@ -33,6 +33,7 @@ struct ComicSourcesView: View {
             }
         }
         .themedScreen()
+        .linksSources(linking)
         .navigationTitle("Comic Sources")
         .task {
             guard let environment else { return }
