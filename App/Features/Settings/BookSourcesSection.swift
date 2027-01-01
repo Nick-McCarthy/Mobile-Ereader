@@ -96,7 +96,13 @@ struct BookSourcesSection: View {
                     Task { await state.signIn(to: kind, with: linking) }
                 }
             } label: {
-                SourceRow(kind: kind, source: nil, progress: nil, signingIn: state.signingIn == kind)
+                SourceRow(
+                    kind: kind,
+                    source: nil,
+                    progress: nil,
+                    signingIn: state.signingIn == kind,
+                    linkingNote: state.note(for: kind)
+                )
             }
             .disabled(state.signingIn != nil)
             .accessibilityHint(kind == .iCloud ? linkHint : signInHint)
@@ -132,6 +138,8 @@ struct SourceRow: View {
     let progress: SyncProgress?
     var available = true
     var signingIn = false
+    /// How far linking got, when it was left unfinished.
+    var linkingNote: String?
     @Environment(\.libraryContent) private var content
 
     var body: some View {
@@ -163,7 +171,7 @@ struct SourceRow: View {
 
     private var detail: String {
         guard available else { return String(localized: "Not available in this build") }
-        guard let source else { return String(localized: "Not linked") }
+        guard let source else { return linkingNote ?? String(localized: "Not linked") }
         if let progress, let text = SyncStatusText.running(progress, content: content) { return text }
         switch source.status {
         case .needsRelink:

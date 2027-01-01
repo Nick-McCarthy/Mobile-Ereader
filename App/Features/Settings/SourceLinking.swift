@@ -15,19 +15,46 @@ final class SourceLinking {
     private(set) var signingIn: SourceKind?
     /// Signed in to Dropbox or OneDrive; choosing the folder.
     var pendingLink: PendingLink?
+    /// The same link, kept until it's finished or cancelled. If the folder browser didn't open, or closed by itself,
+    /// tapping the row opens it again without another sign-in.
+    private var signedIn: PendingLink?
+    /// The service whose sign-in page closed without a result. The row says so, in case it wasn't the user's doing.
+    private var unfinished: SourceKind?
     var errorMessage: String?
+
+    /// What the service's row shows in place of "Not linked".
+    func note(for kind: SourceKind) -> String? {
+        if signedIn?.kind == kind { return String(localized: "Signed in. Tap to choose a folder.") }
+        if unfinished == kind { return String(localized: "Sign-in didn't finish. Tap to try again.") }
+        return nil
+    }
+
+    /// The link was saved, or the user backed out.
+    func closeLink() {
+        pendingLink = nil
+        signedIn = nil
+    }
 
     /// Shows the service's sign-in page; once signed in, the folder browser.
     func signIn(to kind: SourceKind, with linking: BookSources) async {
         guard signingIn == nil else { return }
+        if let signedIn, signedIn.kind == kind {
+            pendingLink = signedIn
+            return
+        }
+        unfinished = nil
         signingIn = kind
         defer { signingIn = nil }
         do {
             let pending = try await linking.signIn(to: kind)
+            // Signing in to another service instead: the one left behind keeps no tokens.
+            if let signedIn { await linking.cancelLinking(signedIn) }
+            signedIn = pending
             await PresentedScreens.waitUntilClosed()
             pendingLink = pending
         } catch RemoteSourceError.cancelled {
-            // The user closed the sign-in page.
+            // The user closed the sign-in page, or the system did.
+            unfinished = kind
         } catch {
             await show(
                 error: String(
@@ -47,9 +74,8 @@ final class SourceLinking {
 /// Screens shown over the app, such as the system's sign-in page.
 @MainActor
 enum PresentedScreens {
-    /// The sign-in page hands back its result while it is still closing, and UIKit drops a sheet or alert that is
-    /// presented then: signing in seemed to do nothing, and only a second try opened the folder browser (P7.3). So
-    /// wait for it to go first. Gives up after `timeout`, so a screen that stays can't block the app.
+    /// The sign-in page hands back its result while it is still closing, when UIKit can drop a sheet or alert
+    /// presented over it, so wait for it to go first (P7.3). Gives up after `timeout`, so a screen that stays can't block the app.
     static func waitUntilClosed(timeout: Duration = .seconds(5)) async {
         let deadline = ContinuousClock.now + timeout
         while isShowingAny, ContinuousClock.now < deadline {
@@ -118,7 +144,7 @@ private struct SourceLinkingSheets: ViewModifier {
     }
 
     private func finishLinking(_ pending: PendingLink, folder: RemoteFolder) {
-        state.pendingLink = nil
+        state.closeLink()
         guard let linking else { return }
         Task {
             do {
@@ -132,7 +158,7 @@ private struct SourceLinkingSheets: ViewModifier {
 
     /// Backing out of the folder browser signs out again, so no tokens are left without a source.
     private func cancelLinking(_ pending: PendingLink) {
-        state.pendingLink = nil
+        state.closeLink()
         guard let linking else { return }
         Task { await linking.cancelLinking(pending) }
     }

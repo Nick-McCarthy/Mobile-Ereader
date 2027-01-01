@@ -41,7 +41,7 @@ final class BookSourcesTests: XCTestCase {
     }
 
     /// The folder browser must follow the first sign-in, though the sign-in page is still closing when the result
-    /// comes (P7.3: it sometimes didn't, and only a second sign-in linked OneDrive). Books and comics link apart.
+    /// comes (P7.3). Books and comics link apart.
     @MainActor
     func testFirstOneDriveSignInLinksBooksAndComics() throws {
         let app = launchInSettings(arguments: ["-UITestMode", "-UITestOneDrive"])
